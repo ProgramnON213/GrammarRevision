@@ -22,7 +22,6 @@ type GrammarState = {
 
   loadSample: () => void;
   loadFiles: (files: File[]) => Promise<void>;
-  clearBank: () => void;
 
   setSelectedCategory: (category: string | null) => void;
   setSelectedSubcategory: (subcategory: string | null) => void;
@@ -124,9 +123,6 @@ export const useGrammarStore = create<GrammarState>((set, get) => ({
     }));
   },
 
-  clearBank: () => {
-    set({ bank: [], issues: [], selectedCategory: null, selectedSubcategory: null, session: null });
-  },
 
   setSelectedCategory: (category) => {
     set((s) => ({
