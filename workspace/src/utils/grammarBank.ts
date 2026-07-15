@@ -56,10 +56,6 @@ function getQuestionValidationError(raw: unknown): string | null {
   return null;
 }
 
-function parseJsonUnknown(text: string): unknown {
-  return JSON.parse(text);
-}
-
 function parseNdjson(text: string): unknown[] {
   const lines = text
     .split(/\r?\n/)
@@ -73,7 +69,7 @@ export function parseQuestionsText(fileName: string, text: string) {
   let payload: unknown;
 
   try {
-    payload = parseJsonUnknown(text);
+    payload = JSON.parse(text);
   } catch (error) {
     try {
       payload = parseNdjson(text);
