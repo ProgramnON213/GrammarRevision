@@ -35,8 +35,3 @@ export function recordAttempt(p: ProgressSnapshotV1, id: QuestionId, correct: bo
     p.missed[id] = { count: mPrev.count + 1, lastMissedAt: nowIso };
   }
 }
-
-export function clearProgressStorage() {
-  localStorage.removeItem(STORAGE_KEY);
-}
-
