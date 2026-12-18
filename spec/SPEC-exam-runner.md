@@ -14,9 +14,9 @@ Replace the legacy open Grammar Revision Workbook with an Azota-style, link-isol
 
 ## Tech Stack
 
-- React 18, TypeScript 5.8, Vite 6.3, React Router DOM 7 (`HashRouter`), Zustand 5
+- React 18, TypeScript 5.8, Vite 6.4, native `hashchange` routing (`useHashRoute`), Zustand 5
 - Tailwind CSS 3 (`--paper`, `--ink`, `--muted`, `--accent`, `--accent-2`, `--card`, `--border`, `--shadow`), Lucide React
-- Vitest 2.1 for unit tests (pure grading, shuffling, timer, storage, and store state transitions)
+- Vitest 4 for unit tests (pure grading, shuffling, timer, storage, and store state transitions)
 - Zero new npm dependencies
 
 ## Commands
@@ -34,7 +34,7 @@ Files added, modified, or retired by `exam-runner`:
 
 ```text
 workspace/src/
-├── App.tsx                             → HashRouter routes: /, /t/:token, fallback * -> /
+├── App.tsx                             → Hash routes via useHashRoute: #/, #/t/:token, unknown -> #/
 ├── index.css                           → Existing theme tokens + minimal @media print rules for clean scorecard printing
 ├── components/
 │   ├── AppShell.tsx                    → Revamped minimalist header (brand, theme toggle; no workbook sidebar)
@@ -153,7 +153,7 @@ All custom styling uses `cn()` and the existing theme variables (`--paper`, `--i
 ## Boundaries
 
 - **Always:**
-  - Enforce `HashRouter` and relative asset fetch (`./tests/<token>.json`).
+  - Enforce hash-based routing (`useHashRoute` + `<a href="#/...">`) and relative asset fetch (`./tests/<token>.json`).
   - Keep `useExamStore` and exam utilities free of any `exercise/` or `import.meta.glob` imports.
   - Run `npm run test`, `npm run check`, `npm run lint`, and `npm run build` from `workspace/`.
 - **Ask first:**

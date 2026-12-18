@@ -18,17 +18,18 @@ Key requirements:
 ## Decision
 1. **Deterministic FNV-1a `QuestionId`:** Compute IDs via `buildQuestionId(q)` (`q_fnv1aBase36(normalize(category)|normalize(subcategory)|normalize(question))`) in `workspace/src/utils/questionValidation.ts`. Reject duplicate IDs within a single test file in `parseTestDefinition()`.
 2. **Pure grading & session helpers (`workspace/src/utils/examSession.ts`):**
-   - Score on a 10-point scale rounded to 1 decimal place (`Math.round((correct / total) * 100) / 10`) plus raw `correctCount / totalQuestions`.
+   - Score on a 10-point scale rounded to 2 decimal places (`Math.round((correctCount / totalQuestions) * 1000) / 100`, formatted with `.toFixed(1)` when whole, e.g., `8.0 / 10` or `6.67 / 10`) plus raw `correctCount / totalQuestions`.
    - Grade all questions at once upon manual confirmation (`SubmitConfirmDialog`) or timer expiration (`timeout`).
    - Respect per-test flags: `showExplanations` gates answer/explanation review tabs; `allowRetake: false` disables retakes in both UI and store (`retakeExam()` is a no-op).
 3. **Drift-free isolated countdown (`ExamTimer.tsx`):**
    - Store an absolute ISO deadline (`endsAt = startedAt + timeLimitMinutes * 60_000`) when starting a timed test.
-   - Render the ticking countdown inside `workspace/src/components/exam/ExamTimer.tsx` (polling at 250ms, updating state only when whole seconds change) so the rest of `TestRunner` does not re-render every second.
+   - Render the ticking countdown inside `workspace/src/components/exam/ExamTimer.tsx` using pure `startCountdown()` from `examSession.ts` (polling at 250ms, emitting only when whole seconds change, and firing `onExpire` once at `0`) so the rest of `TestRunner` does not re-render every second.
    - On reload of an expired `in_progress` draft (`Date.now() >= Date.parse(endsAt)`), auto-submit immediately with `submittedAt = endsAt` and `submitReason: "timeout"`.
 4. **Defensive per-token `localStorage` (`workspace/src/utils/examStorage.ts`):**
    - Namespace records by token (`azota-exam-v1:<token>`, `version: 1`) so tests never collide.
    - Wrap every `localStorage` read/write/remove in `try/catch`.
-   - Validate loaded drafts against the loaded test's exact question IDs and option sets, and validate loaded submitted `ExamResult` items via `validateQuestion()` and finite bounds checks before trusting them in `useExamStore`.
+   - Validate loaded drafts against the loaded test's exact question IDs and option sets (dropping any saved answer not present in `optionOrders`), and validate loaded submitted `ExamResult` items against `expectedQuestionIds`, `validateQuestion()`, and finite bounds before trusting them in `useExamStore`.
+   - Surface a non-blocking `storageWarning` banner in `TestRunner.tsx` whenever `saveStoredExam()` returns `false`, so students know when browser storage is unavailable.
    - Guard `selectAnswer()` and `toggleFlag()` in `useExamStore` against unknown `questionId`s or invalid option values.
 
 ## Alternatives Considered

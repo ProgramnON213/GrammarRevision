@@ -4,7 +4,7 @@ Status: approved
 
 ## Architecture Summary
 
-Transform the open Grammar Revision Workbook into a static, link-isolated exam platform deployed on GitHub Pages (`HashRouter`):
+Transform the open Grammar Revision Workbook into a static, link-isolated exam platform deployed on GitHub Pages (hash routing via `useHashRoute`):
 
 - Students have **no public catalog**. Visiting `#/` shows only an access gate (enter a test code or paste a test link).
 - Each published test is stored as an individual static JSON file at `workspace/public/tests/<token>.json` and loaded dynamically at runtime via `#/t/:token`.

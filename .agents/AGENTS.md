@@ -11,10 +11,10 @@ Load context selectively — do not flood sessions with unrelated specs or legac
 
 ## Tech Stack
 
-- **Frontend Core:** React 18, TypeScript 5, Vite 6, Zustand 5, React Router DOM 7 (`HashRouter`)
+- **Frontend Core:** React 18, TypeScript 5, Vite 6, Zustand 5, native `hashchange` routing (`workspace/src/hooks/useHashRoute.ts`)
 - **Styling:** Tailwind CSS 3 (PostCSS + autoprefixer), `cn()` helper in `workspace/src/lib/utils.ts`
 - **Icons:** Lucide React
-- **Testing & Linting:** Vitest 2, ESLint 9 (flat config), `tsc -b --noEmit`
+- **Testing & Linting:** Vitest 4, ESLint 9 (flat config), `tsc -b --noEmit`
 
 ## Commands
 
@@ -30,14 +30,14 @@ Run all commands from `workspace/`:
 ## Project Structure
 
 - `spec/` — Approved capability map and per-module specifications (`SPEC-<module>.md`)
-- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-003`)
+- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-004`)
 - `tasks/` — Technical implementation plans (`plan.md`) and task checklists (`todo.md`)
 - `exercise/` — Authoritative teacher question bank JSON files (source material for tests; never bundled into production)
 - `workspace/public/tests/` — Published static test packages (`<token>.json`), fetched on demand at runtime
 - `workspace/dev/` — Dev-only Node middleware helpers (`saveTestMiddleware.ts` + tests; never bundled into production)
 - `workspace/src/types/` — Shared TypeScript domain contracts (`grammar.ts`, `test.ts`)
 - `workspace/src/utils/` — Pure parsing, validation, loading, grading, and storage utilities (with colocated `*.test.ts`)
-- `workspace/src/hooks/` — Reusable React hooks (`useTheme.ts`, `useCopyFeedback.ts`)
+- `workspace/src/hooks/` — Reusable React hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`)
 - `workspace/src/stores/` — Zustand state stores (selective selectors only)
 - `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`)
 - `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
@@ -46,7 +46,7 @@ Run all commands from `workspace/`:
 
 ## Architectural Invariants
 
-1. **HashRouter Only:** Always use `HashRouter` from `react-router-dom` so GitHub Pages sub-path hosting works cleanly.
+1. **Hash Routing Only:** Always use hash-based routes (`#/` / `#/t/:token` / dev-only `#/teacher`) via `workspace/src/hooks/useHashRoute.ts` and native `<a href="#/...">` links (see `ADR-001` & `ADR-004`) so GitHub Pages sub-path hosting works cleanly with zero router dependency overhead.
 2. **Production Bundle Isolation:** Production builds (`npm run build`) must **never** bundle `exercise/**/*.json` or the `TeacherBuilder` UI. Any `import.meta.glob` over `exercise/` and the `#/teacher` route must be strictly gated behind `import.meta.env.DEV` + lazy/dynamic import.
 3. **No Public Catalog:** Never ship an index or directory listing of available test tokens. Students fetch only `./tests/<token>.json` for the token they hold.
 4. **Question Schema Compatibility:** All question items in `exercise/*.json` and inside `TestDefinition.questions` must satisfy the `Question` contract:

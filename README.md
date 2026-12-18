@@ -36,15 +36,16 @@ Run all commands from `workspace/`:
 
 The platform is organized into three modules — `test-package`, `exam-runner`, and dev-only `teacher-builder` — documented in [spec/capability-map.md](spec/capability-map.md). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
 
-- [ADR-001: Static Link-Isolated Test Delivery on GitHub Pages](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) — `HashRouter`, per-token static JSON fetches, zero public catalog, SPA fallback handling, and capability-URL limits.
+- [ADR-001: Static Link-Isolated Test Delivery on GitHub Pages](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) — Hash URLs, per-token static JSON fetches, zero public catalog, SPA fallback handling, and capability-URL limits.
 - [ADR-002: Dev-Only Teacher Builder and Production Bundle Isolation](docs/decisions/ADR-002-dev-only-teacher-builder-and-bundle-isolation.md) — `import.meta.env.DEV` tree-shaking, `command === "serve"` gating, and hardened `POST /__dev/save-test` middleware.
 - [ADR-003: Client-Side Azota Exam Engine, Grading, and Persistence](docs/decisions/ADR-003-azota-exam-session-grading-and-storage.md) — 10-point Azota scoring, deterministic FNV-1a question IDs, drift-free `ExamTimer`, and validated per-token `localStorage`.
+- [ADR-004: Native `hashchange` Router](docs/decisions/ADR-004-native-hashchange-router.md) — Replacing `react-router-dom` with a lightweight `useHashRoute` hook (`-39 kB` raw / `-13.7 kB` gzip).
 
 ## Project Map
 
 - **Context, Specs & Decisions**
   - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
-  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-003`)
+  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-004`)
   - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
   - `spec/SPEC-*.md` — Per-module specifications (`test-package`, `exam-runner`, `teacher-builder`)
   - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)
@@ -55,7 +56,7 @@ The platform is organized into three modules — `test-package`, `exam-runner`, 
   - `dev/` — Dev-only Node middleware (`saveTestMiddleware.ts` + `saveTestMiddleware.test.ts`; never bundled into production)
   - `src/types/` — Shared domain types (`grammar.ts`, `test.ts`)
   - `src/utils/` — Pure validation, test loading, grading, storage, and builder utilities + colocated Vitest suites
-  - `src/hooks/` — Reusable hooks (`useTheme.ts`, `useCopyFeedback.ts`)
+  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts` + colocated Vitest suites)
   - `src/stores/` — Zustand exam state machine (`useExamStore.ts` + `.test.ts`)
   - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`)
   - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
@@ -64,6 +65,6 @@ The platform is organized into three modules — `test-package`, `exam-runner`, 
 
 ## Tech Stack
 
-- React 18, TypeScript 5 (`"strict": true`), Vite 6, Zustand 5, React Router DOM 7 (`HashRouter`)
+- React 18, TypeScript 5 (`"strict": true`), Vite 6, Zustand 5, native `hashchange` routing (`useHashRoute`)
 - Tailwind CSS 3, Lucide React
-- Vitest 2, ESLint 9
+- Vitest 4, ESLint 9

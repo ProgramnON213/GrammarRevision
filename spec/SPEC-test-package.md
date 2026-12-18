@@ -16,8 +16,8 @@ Both downstream modules (`exam-runner` and `teacher-builder`) depend on `test-pa
 ## Tech Stack
 
 - TypeScript 5.8 (`strict` via `workspace/tsconfig.json`)
-- Vite 6.3 (`public/` static asset serving with `base: "./"`)
-- Vitest 2.1 for unit and fixture schema tests
+- Vite 6.4 (`public/` static asset serving with `base: "./"`)
+- Vitest 4 for unit and fixture schema tests
 - Zero new npm dependencies
 
 ## Commands

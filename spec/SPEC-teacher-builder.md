@@ -15,9 +15,9 @@ Give the teacher a fast, local dev-only (`localhost`) test composer at `#/teache
 
 ## Tech Stack
 
-- React 18, TypeScript 5.8, Vite 6.3 (`import.meta.env.DEV` dead-code elimination + `React.lazy`), React Router DOM 7 (`HashRouter`)
+- React 18, TypeScript 5.8, Vite 6.4 (`import.meta.env.DEV` dead-code elimination + `React.lazy`), native `hashchange` routing (`useHashRoute`)
 - Tailwind CSS 3 (`--paper`, `--ink`, `--muted`, `--accent`, `--accent-2`, `--card`, `--border`), Lucide React
-- Vitest 2.1 for pure builder utility tests
+- Vitest 4 for pure builder and middleware unit tests
 - Zero new npm dependencies
 
 ## Commands

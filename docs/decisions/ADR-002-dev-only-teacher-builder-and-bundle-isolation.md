@@ -24,7 +24,7 @@ Key constraints:
    - `workspace/vite.config.ts` registers `devTeacherSavePlugin()` and `react-dev-locator` only when `command === "serve"`, and sets `build.sourcemap: false` so production builds do not emit source maps alongside static assets.
 3. **Hardened Node save middleware (`workspace/dev/saveTestMiddleware.ts`):**
    - Mounted only at `POST /__dev/save-test` during `vite` dev server.
-   - Enforces: `POST`-only (`405`), loopback `Host` + matching `Origin` + `Sec-Fetch-Site` (`same-origin`/`none`) check (`403`), `application/json` `Content-Type` (`415`), `1 MB` max payload (`413`), strict token regex and full `TestDefinition` + question item validation (`400`), and `fs.realpathSync` + `path.relative` + `fs.lstatSync` symlink rejection confined strictly to `workspace/public/tests/`.
+   - Enforces: `POST`-only (`405`), loopback `Host` + matching `Origin` + `Sec-Fetch-Site` (`same-origin`/`none`) check (`403`), `application/json` `Content-Type` (`415`), `1 MB` max payload (`413`), full `TestDefinition` + question + duplicate-ID validation via `isValidTestToken()` and `parseTestDefinition()` imported from `../src/utils/testPackage` (`400`), and `fs.realpathSync` + `path.relative` + `fs.lstatSync` symlink rejection confined strictly to `workspace/public/tests/`.
    - Unit-tested in `workspace/dev/saveTestMiddleware.test.ts`.
 4. **Browser download fallback:** `TeacherBuilder.tsx` also supports downloading `<token>.json` directly in case the teacher prefers manual placement.
 
@@ -48,5 +48,5 @@ Key constraints:
 ## Consequences
 - **Verified zero leakage:** `npm run build` tree-shakes `TeacherBuilder`, `teacherBank.ts`, and all `exercise/*.json` files completely out of `workspace/dist/assets/*.js`.
 - **Fast local workflow:** Running `npm run dev` gives teachers `#/teacher` → one-click **Save to `public/tests/`** → one-click **Open Preview (`#/t/<token>`)**.
-- **Duplicate validation maintenance note:** `workspace/dev/saveTestMiddleware.ts` intentionally keeps a self-contained Node validator (matching `testPackage.ts` rules) so `vite.config.ts` does not depend on browser/Vite `@/` path aliases. Any future breaking change to `TestDefinition` or `Question` must update both `workspace/src/utils/testPackage.ts` and `workspace/dev/saveTestMiddleware.ts`.
+- **Single validation source of truth:** `workspace/src/utils/testPackage.ts` uses a relative import (`./questionValidation`) so `workspace/dev/saveTestMiddleware.ts` imports `isValidTestToken()` and `parseTestDefinition()` directly in Node without relying on frontend `@/` path aliases. Client and dev server validation rules cannot drift.
 - **V1 scope limit:** `TeacherBuilder` creates new tests from `exercise/*.json`; loading/editing existing `workspace/public/tests/*.json` files and inline question authoring remain deferred to V2.

@@ -1,7 +1,7 @@
 # ADR-001: Static Link-Isolated Test Delivery on GitHub Pages
 
 ## Status
-Accepted
+Accepted (routing implementation amended by [ADR-004](ADR-004-native-hashchange-router.md))
 
 ## Date
 2026-12-18
@@ -16,7 +16,7 @@ Key constraints:
 - **Static SPA fallback behavior:** Static servers (such as `vite preview` or SPA fallbacks) often respond `200 OK` with `text/html` (`index.html`) for missing JSON files instead of `404`.
 
 ## Decision
-1. **HashRouter + relative static fetches:** Use `HashRouter` (`react-router-dom`) with Vite `base: "./"`. The root route `#/` renders an `AccessGate` accepting a raw token, `#/t/<token>`, or full URL; `#/t/:token` fetches only `./tests/<token>.json` (`cache: "no-cache"`) from `workspace/public/tests/`.
+1. **Hash routing + relative static fetches:** Use hash-based routing (`#/` and `#/t/:token`; originally `HashRouter` from `react-router-dom`, replaced by the native `useHashRoute` hook in [ADR-004](ADR-004-native-hashchange-router.md)) with Vite `base: "./"`. The root route `#/` renders an `AccessGate` accepting a raw token, `#/t/<token>`, or full URL; `#/t/:token` fetches only `./tests/<token>.json` (`cache: "no-cache"`) from `workspace/public/tests/`.
 2. **Strict token validation:** Enforce `/^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/` via `isValidTestToken()` before issuing any `fetch`.
 3. **No manifest or directory index:** Never generate or publish an index listing files in `workspace/public/tests/`.
 4. **SPA fallback detection & referrer hygiene:** Map both HTTP `404` and `200 text/html` responses to `NOT_FOUND` in `loadTestByToken()`, and set `<meta name="referrer" content="no-referrer" />` in `workspace/index.html` to reduce accidental leakage of token URLs in outgoing referrers.
