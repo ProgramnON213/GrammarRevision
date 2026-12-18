@@ -295,6 +295,15 @@ export async function loadTestByToken(
     };
   }
 
+  const contentType = response.headers?.get?.("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("text/html")) {
+    return {
+      ok: false,
+      code: "NOT_FOUND",
+      message: "Test not found. Please double-check the link with your teacher.",
+    };
+  }
+
   let payload: unknown;
   try {
     payload = await response.json();

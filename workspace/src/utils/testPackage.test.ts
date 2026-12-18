@@ -337,6 +337,21 @@ describe("loadTestByToken", () => {
     if ("code" in result) expect(result.code).toBe("NOT_FOUND");
   });
 
+  it("returns NOT_FOUND when SPA static host returns 200 text/html fallback", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<'");
+      },
+    });
+
+    const result = await loadTestByToken("does-not-exist", fetchMock as unknown as typeof fetch);
+    expect(result.ok).toBe(false);
+    if ("code" in result) expect(result.code).toBe("NOT_FOUND");
+  });
+
   it("returns NETWORK_ERROR on non-404 HTTP errors or rejected fetch", async () => {
     const serverErrorFetch = vi.fn().mockResolvedValue({ ok: false, status: 500 });
     const res500 = await loadTestByToken("sample-01", serverErrorFetch as unknown as typeof fetch);

@@ -143,7 +143,7 @@ export type TestLoadResult =
 6. `loadTestByToken(token: string, fetchImpl?: typeof fetch): Promise<TestLoadResult>`
    - Validates `token` via `isValidTestToken`; on failure immediately returns `{ ok: false, code: "INVALID_TOKEN", ... }` without issuing a network request.
    - Fetches `./tests/${encodeURIComponent(token)}.json` with `{ cache: "no-cache" }`.
-   - HTTP `404` -> `{ ok: false, code: "NOT_FOUND", ... }`.
+   - HTTP `404` (or an SPA static-host `200 text/html` fallback) -> `{ ok: false, code: "NOT_FOUND", ... }`.
    - Other non-OK HTTP status or rejected `fetch` -> `{ ok: false, code: "NETWORK_ERROR", ... }`.
    - Invalid JSON body -> `{ ok: false, code: "INVALID_SCHEMA", ... }`.
    - Validates parsed JSON with `parseTestDefinition(`${token}.json`, json, token)`.
