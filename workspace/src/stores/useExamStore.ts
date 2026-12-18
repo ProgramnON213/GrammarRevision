@@ -129,7 +129,10 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
 
       const test = loaded.test;
       const expectedIds = test.questions.map((q) => q.id);
-      const stored = loadStoredExam(test.token, expectedIds, deps.storage);
+      const expectedOptions = Object.fromEntries(
+        test.questions.map((q) => [q.id, q.question.options])
+      );
+      const stored = loadStoredExam(test.token, expectedIds, deps.storage, expectedOptions);
 
       if (stored && stored.status === "submitted") {
         set({

@@ -57,10 +57,23 @@ export function getExamStorageKey(token: TestToken): string {
   return `${EXAM_STORAGE_PREFIX}${token}`;
 }
 
+function hasSameOptions(actual: readonly string[], expected: readonly string[]): boolean {
+  if (actual.length !== expected.length) return false;
+  const expectedSet = new Set(expected);
+  if (expectedSet.size !== expected.length) return false;
+  const seen = new Set<string>();
+  for (const opt of actual) {
+    if (!expectedSet.has(opt) || seen.has(opt)) return false;
+    seen.add(opt);
+  }
+  return true;
+}
+
 function parseDraftRecord(
   raw: Record<string, unknown>,
   token: TestToken,
-  expectedQuestionIds: readonly QuestionId[]
+  expectedQuestionIds: readonly QuestionId[],
+  expectedOptions?: Readonly<Record<QuestionId, readonly string[]>>
 ): ExamDraftRecord | null {
   if (!Array.isArray(raw.questionOrder)) return null;
   if (raw.questionOrder.length !== expectedQuestionIds.length) return null;
@@ -83,13 +96,17 @@ function parseDraftRecord(
     if (!Array.isArray(opts) || opts.length < 2 || !opts.every((o) => typeof o === "string")) {
       return null;
     }
+    const targetOptions = expectedOptions?.[id];
+    if (targetOptions && !hasSameOptions(opts, targetOptions)) {
+      return null;
+    }
     optionOrders[id] = opts;
   }
 
   if (!isPlainObject(raw.answers)) return null;
   const answers: Record<QuestionId, string> = {};
   for (const [key, val] of Object.entries(raw.answers)) {
-    if (expectedSet.has(key) && typeof val === "string") {
+    if (expectedSet.has(key) && typeof val === "string" && optionOrders[key]?.includes(val)) {
       answers[key] = val;
     }
   }
@@ -154,7 +171,8 @@ function parseGradedItems(rawItems: unknown): GradedQuestion[] | null {
 
 function parseSubmittedRecord(
   raw: Record<string, unknown>,
-  token: TestToken
+  token: TestToken,
+  expectedQuestionIds: readonly QuestionId[]
 ): ExamSubmittedRecord | null {
   if (!isPlainObject(raw.result)) return null;
   const r = raw.result;
@@ -176,7 +194,16 @@ function parseSubmittedRecord(
   }
 
   const items = parseGradedItems(r.items);
-  if (!items) return null;
+  if (!items || items.length !== expectedQuestionIds.length) return null;
+
+  const expectedSet = new Set(expectedQuestionIds);
+  const seenItemIds = new Set<string>();
+  for (const item of items) {
+    if (!expectedSet.has(item.questionId) || seenItemIds.has(item.questionId)) {
+      return null;
+    }
+    seenItemIds.add(item.questionId);
+  }
 
   const attemptCount = isPositiveInt(raw.attemptCount) ? raw.attemptCount : 1;
 
@@ -207,7 +234,8 @@ function parseSubmittedRecord(
 export function loadStoredExam(
   token: TestToken,
   expectedQuestionIds: readonly QuestionId[],
-  storage: StorageLike | null = getDefaultStorage()
+  storage: StorageLike | null = getDefaultStorage(),
+  expectedOptions?: Readonly<Record<QuestionId, readonly string[]>>
 ): StoredExamState | null {
   if (!storage) return null;
   let rawText: string | null;
@@ -231,11 +259,11 @@ export function loadStoredExam(
   }
 
   if (parsed.status === "in_progress") {
-    return parseDraftRecord(parsed, token, expectedQuestionIds);
+    return parseDraftRecord(parsed, token, expectedQuestionIds, expectedOptions);
   }
 
   if (parsed.status === "submitted") {
-    return parseSubmittedRecord(parsed, token);
+    return parseSubmittedRecord(parsed, token, expectedQuestionIds);
   }
 
   return null;

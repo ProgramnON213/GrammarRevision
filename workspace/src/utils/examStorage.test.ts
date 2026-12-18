@@ -71,6 +71,19 @@ const sampleSubmitted: ExamSubmittedRecord = {
         chosen: "played",
         correct: true,
       },
+      {
+        questionId: "q_2",
+        question: {
+          category: "Tenses",
+          subcategory: "Past Simple",
+          question: "Q2",
+          options: ["goes", "went"],
+          correctAnswer: "went",
+          explanation: "Irregular verb.",
+        },
+        chosen: "went",
+        correct: true,
+      },
     ],
   },
 };
@@ -128,6 +141,26 @@ describe("examStorage", () => {
   it("invalidates stale in-progress drafts when test question IDs changed", () => {
     const storage = createMemoryStorage();
     saveStoredExam("sample-past-simple", sampleDraft, storage);
+
+    const loaded = loadStoredExam("sample-past-simple", ["q_1", "q_3"], storage);
+    expect(loaded).toBeNull();
+  });
+
+  it("invalidates stale in-progress drafts when a question's answer options changed", () => {
+    const storage = createMemoryStorage();
+    saveStoredExam("sample-past-simple", sampleDraft, storage);
+
+    const expectedOptions = {
+      q_1: ["play", "played-fixed"],
+      q_2: ["goes", "went"],
+    };
+    const loaded = loadStoredExam("sample-past-simple", ["q_1", "q_2"], storage, expectedOptions);
+    expect(loaded).toBeNull();
+  });
+
+  it("invalidates stale submitted records when test question IDs changed", () => {
+    const storage = createMemoryStorage();
+    saveStoredExam("sample-past-simple", sampleSubmitted, storage);
 
     const loaded = loadStoredExam("sample-past-simple", ["q_1", "q_3"], storage);
     expect(loaded).toBeNull();
