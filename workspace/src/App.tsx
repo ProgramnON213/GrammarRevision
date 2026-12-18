@@ -1,21 +1,16 @@
-import { HashRouter as Router, Routes, Route } from "react-router-dom";
-import Home from "@/pages/Home";
-import Practice from "@/pages/Practice";
-import Review from "@/pages/Review";
-import Progress from "@/pages/Progress";
-import Settings from "@/pages/Settings";
+import { HashRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "@/components/AppShell";
+import AccessGate from "@/pages/AccessGate";
+import TestRunner from "@/pages/TestRunner";
 
 export default function App() {
   return (
     <Router>
       <AppShell>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/practice" element={<Practice />} />
-          <Route path="/review" element={<Review />} />
-          <Route path="/progress" element={<Progress />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/" element={<AccessGate />} />
+          <Route path="/t/:token" element={<TestRunner />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
     </Router>

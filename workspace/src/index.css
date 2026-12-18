@@ -59,3 +59,14 @@ body {
 ::selection {
   background: rgba(49, 86, 255, 0.22);
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #141210 !important;
+  }
+}
