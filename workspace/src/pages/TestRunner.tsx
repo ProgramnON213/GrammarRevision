@@ -1,27 +1,40 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Clock,
   Flag,
   Loader2,
   RefreshCw,
   Send,
 } from "lucide-react";
+import type { TestLoadErrorCode } from "@/types/test";
 import { useExamStore } from "@/stores/useExamStore";
-import { formatRemainingTime } from "@/utils/examSession";
 import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import ExamIntro from "@/components/exam/ExamIntro";
+import ExamTimer from "@/components/exam/ExamTimer";
 import QuestionPalette from "@/components/exam/QuestionPalette";
 import SubmitConfirmDialog from "@/components/exam/SubmitConfirmDialog";
 import ExamScorecard from "@/components/exam/ExamScorecard";
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
+
+function getErrorTitle(errorCode: TestLoadErrorCode | null): string {
+  switch (errorCode) {
+    case "NOT_FOUND":
+      return "Test not found";
+    case "INVALID_TOKEN":
+      return "Invalid test link";
+    case "INVALID_SCHEMA":
+      return "Test file error";
+    default:
+      return "Unable to load test";
+  }
+}
 
 export default function TestRunner() {
   const { token = "" } = useParams<{ token: string }>();
@@ -52,7 +65,11 @@ export default function TestRunner() {
   const reset = useExamStore((s) => s.reset);
 
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
-  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+
+  const handleTimerExpire = useCallback(() => {
+    setShowSubmitDialog(false);
+    submitExam("timeout");
+  }, [submitExam]);
 
   useEffect(() => {
     setShowSubmitDialog(false);
@@ -61,34 +78,6 @@ export default function TestRunner() {
       reset();
     };
   }, [token, loadTest, reset]);
-
-  useEffect(() => {
-    if (phase !== "taking" || !endsAt) {
-      setRemainingMs(null);
-      return;
-    }
-
-    const endMs = Date.parse(endsAt);
-    if (Number.isNaN(endMs)) {
-      setRemainingMs(null);
-      return;
-    }
-
-    const tick = () => {
-      const left = endMs - Date.now();
-      if (left <= 0) {
-        setRemainingMs(0);
-        setShowSubmitDialog(false);
-        submitExam("timeout");
-        return;
-      }
-      setRemainingMs(left);
-    };
-
-    tick();
-    const intervalId = window.setInterval(tick, 250);
-    return () => window.clearInterval(intervalId);
-  }, [phase, endsAt, submitExam]);
 
   const questionMap = useMemo(() => {
     if (!test) return new Map();
@@ -176,13 +165,7 @@ export default function TestRunner() {
             <AlertCircle size={22} aria-hidden="true" />
           </div>
           <h1 className="mt-4 font-[Fraunces] text-2xl font-semibold text-[color:var(--ink)]">
-            {errorCode === "NOT_FOUND"
-              ? "Test not found"
-              : errorCode === "INVALID_TOKEN"
-                ? "Invalid test link"
-                : errorCode === "INVALID_SCHEMA"
-                  ? "Test file error"
-                  : "Unable to load test"}
+            {getErrorTitle(errorCode)}
           </h1>
           <p className="mt-2 text-sm text-[color:var(--muted)]">
             {errorMessage ?? "Please double-check your link with your teacher."}
@@ -228,7 +211,6 @@ export default function TestRunner() {
   const chosenOption = answers[currentQuestionId] ?? null;
   const isFlagged = flaggedIds.includes(currentQuestionId);
   const isLastQuestion = currentIndex === questionOrder.length - 1;
-  const isLowTime = remainingMs !== null && remainingMs <= 60_000;
 
   return (
     <div className="space-y-5">
@@ -244,21 +226,7 @@ export default function TestRunner() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {remainingMs !== null && (
-            <div
-              aria-live="off"
-              aria-label={`Time remaining ${formatRemainingTime(remainingMs)}`}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-semibold ring-1",
-                isLowTime
-                  ? "bg-[color:var(--accent-2)]/15 text-[color:var(--accent-2)] ring-[color:var(--accent-2)]/40"
-                  : "bg-white/60 text-[color:var(--ink)] ring-[color:var(--border)] dark:bg-white/5"
-              )}
-            >
-              <Clock size={15} aria-hidden="true" />
-              <span>{formatRemainingTime(remainingMs)}</span>
-            </div>
-          )}
+          {endsAt && <ExamTimer endsAt={endsAt} onExpire={handleTimerExpire} />}
 
           <Button type="button" variant="primary" onClick={() => setShowSubmitDialog(true)}>
             <Send size={15} aria-hidden="true" />
