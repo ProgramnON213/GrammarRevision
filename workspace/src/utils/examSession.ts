@@ -30,7 +30,7 @@ export type PreparedExamOrder = {
   optionOrders: Record<QuestionId, string[]>;
 };
 
-function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
+export function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));

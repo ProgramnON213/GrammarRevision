@@ -1,5 +1,6 @@
 import type { ParseIssue, ParsedQuestion, QuestionId } from "@/types/grammar";
 import type { LoadedTest, TestDefinition, TestSettings, TestToken } from "@/types/test";
+import { shuffleWithRng } from "@/utils/examSession";
 import { parseTestDefinition } from "@/utils/testPackage";
 
 const TOKEN_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -85,14 +86,7 @@ export function pickRandomQuestions(
     candidates.push(item);
   }
 
-  for (let i = candidates.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = candidates[i];
-    candidates[i] = candidates[j];
-    candidates[j] = tmp;
-  }
-
-  return candidates.slice(0, targetCount);
+  return shuffleWithRng(candidates, rng).slice(0, targetCount);
 }
 
 export function buildValidatedTestDefinition(
