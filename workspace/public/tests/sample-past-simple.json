@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "token": "sample-past-simple",
+  "title": "Past Simple — Quick Check",
+  "description": "5-question sample test covering regular, irregular, negative, question, and 'to be' forms in the Past Simple.",
+  "createdAt": "2026-12-18T11:30:00.000Z",
+  "settings": {
+    "timeLimitMinutes": 10,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
+    "showExplanations": true,
+    "allowRetake": true,
+    "requireStudentName": true
+  },
+  "questions": [
+    {
+      "category": "Tenses",
+      "subcategory": "Past Simple",
+      "question": "We _____ (play) soccer at the park yesterday.",
+      "options": ["play", "played", "playing", "plays"],
+      "correctAnswer": "played",
+      "explanation": "For regular verbs in the Past Simple, we add '-ed' to the end of the base verb."
+    },
+    {
+      "category": "Tenses",
+      "subcategory": "Past Simple",
+      "question": "She _____ (go) to the mall with her friends last weekend.",
+      "options": ["goes", "goed", "went", "gone"],
+      "correctAnswer": "went",
+      "explanation": "'Go' is an irregular verb, so its past tense form changes completely to 'went'."
+    },
+    {
+      "category": "Tenses",
+      "subcategory": "Past Simple",
+      "question": "I _____ (not/eat) breakfast this morning because I was late.",
+      "options": ["didn't eat", "don't eat", "didn't ate", "wasn't eat"],
+      "correctAnswer": "didn't eat",
+      "explanation": "To make a negative sentence in the Past Simple, we use 'did not' (or 'didn't') followed by the base form of the verb."
+    },
+    {
+      "category": "Tenses",
+      "subcategory": "Past Simple",
+      "question": "_____ you _____ (finish) your math homework last night?",
+      "options": ["Do / finish", "Did / finished", "Are / finishing", "Did / finish"],
+      "correctAnswer": "Did / finish",
+      "explanation": "To ask a question in the Past Simple, start with 'Did' and keep the main verb in its base form."
+    },
+    {
+      "category": "Tenses",
+      "subcategory": "Past Simple",
+      "question": "My parents _____ (be) very happy with my report card.",
+      "options": ["was", "were", "are", "be"],
+      "correctAnswer": "were",
+      "explanation": "'My parents' is a plural subject (they), so the past tense of the verb 'to be' is 'were'."
+    }
+  ]
+}
