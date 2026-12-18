@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildQuestionId, parseQuestionsText } from "@/utils/grammarBank";
+import { buildQuestionId, parseQuestionsText } from "@/utils/questionValidation";
 
-describe("grammarBank", () => {
+describe("questionValidation", () => {
   it("builds deterministic ids", () => {
     const id1 = buildQuestionId({
       category: "Tenses",

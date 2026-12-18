@@ -16,10 +16,8 @@ function getJsonFiles(dir: string) {
 }
 
 describe("Question Banks Schema Validation", () => {
-  const dataDir = path.resolve(__dirname, "../data");
   const exerciseDir = path.resolve(__dirname, "../../../exercise");
-
-  const allFiles = [...getJsonFiles(dataDir), ...getJsonFiles(exerciseDir)];
+  const allFiles = getJsonFiles(exerciseDir);
 
   it("should have at least one question bank to validate", () => {
     expect(allFiles.length).toBeGreaterThan(0);
@@ -74,19 +72,21 @@ describe("Published Test Packages Schema Validation", () => {
   });
 });
 
-describe("Production Bundle Isolation (test-package utilities)", () => {
-  const pureModules = [
+describe("Production Bundle Isolation", () => {
+  const productionModules = [
     path.resolve(__dirname, "./questionValidation.ts"),
     path.resolve(__dirname, "./testPackage.ts"),
+    path.resolve(__dirname, "./examSession.ts"),
+    path.resolve(__dirname, "./examStorage.ts"),
+    path.resolve(__dirname, "../stores/useExamStore.ts"),
   ];
 
-  pureModules.forEach((modulePath) => {
+  productionModules.forEach((modulePath) => {
     const fileName = path.basename(modulePath);
-    it(`${fileName} does not reference import.meta.glob, exercise/, or grammarBank`, () => {
+    it(`${fileName} does not reference import.meta.glob or exercise/`, () => {
       const source = fs.readFileSync(modulePath, "utf-8");
       expect(source).not.toContain("import.meta.glob");
       expect(source).not.toContain("exercise/");
-      expect(source).not.toContain("grammarBank");
     });
   });
 });
