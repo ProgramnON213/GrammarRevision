@@ -33,4 +33,4 @@ test-package ──┬──→ exam-runner
 
 - `spec/SPEC-test-package.md` — Module spec for `test-package` *(implemented)*
 - `spec/SPEC-exam-runner.md` — Module spec for `exam-runner` *(implemented)*
-- `spec/SPEC-teacher-builder.md` — Module spec for `teacher-builder` *(next)*
+- `spec/SPEC-teacher-builder.md` — Module spec for `teacher-builder` *(implemented)*

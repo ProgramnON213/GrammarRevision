@@ -1,78 +1,59 @@
-# Implementation Plan: `exam-runner` — V1
+# Implementation Plan: `teacher-builder` — V1
 
-Source spec: `spec/SPEC-exam-runner.md`
+Source spec: `spec/SPEC-teacher-builder.md`
 
 ## Overview
 
-Replace the open Grammar Revision Workbook with the Azota-style link-isolated student exam experience (`#/` Access Gate + `#/t/:token` Test Runner). Build the pure grading, shuffling, and per-token `localStorage` persistence engine first using TDD, layer the Zustand state machine and Azota UI components on top, and retire all legacy workbook pages and eager `exercise/*.json` bundle imports.
+Build the dev-only (`import.meta.env.DEV`) Teacher Test Builder at `#/teacher` so teachers can filter/select/sample questions from `exercise/*.json`, configure test rules, generate unguessable tokens and shareable `#/t/<token>` links, save `<token>.json` directly into `workspace/public/tests/` via a tiny dev-only Vite middleware for instant preview, and guarantee zero leakage into production builds (`workspace/dist/`).
 
 ## Architecture Decisions
 
-- **Pure engine + injectable storage (`examSession.ts`, `examStorage.ts`):** Keep grading, deterministic shuffling, timer formatting, and `localStorage` serialization pure and testable in Vitest's Node environment without requiring `jsdom`.
-- **10-point Azota score + raw count:** Display `scoreOutOf10` (rounded cleanly to at most 2 decimals, e.g., `8.0 / 10` or `6.67 / 10`) alongside raw count (`4 / 5`).
-- **Drift-free persisted countdown:** Persist `endsAt` (ISO timestamp) in `azota-exam-v1:<token>` when a timed exam starts; compute remaining time from `Date.parse(endsAt) - Date.now()` so tab backgrounding and reloads never reset or drift the timer. Expired drafts auto-submit immediately upon reload.
-- **1-question-at-a-time Azota layout:** Pair a focused single-question view (`Previous / Next`, `1–4` / `←` / `→` / `f` keyboard shortcuts, flag toggle) with a responsive numbered Question Navigator Palette (`1..N`). Never reveal correctness prior to `phase === "submitted"`.
-- **Safe cutover & legacy retirement:** Build and verify the new routes first, then remove deprecated workbook files and `workspace/src/data/core-grammar.json` in a dedicated final task so every commit compiles and passes tests.
+- **Strict production tree-shaking:** Gate the lazy `TeacherBuilder` import in `App.tsx` and the header shortcut in `AppShell.tsx` behind `import.meta.env.DEV`. Vite replaces `import.meta.env.DEV` with `false` during `npm run build`, eliminating `TeacherBuilder`, `teacherBank.ts`, and every `exercise/*.json` asset from `workspace/dist/`.
+- **Single schema source of truth:** `teacherBuilder.ts` validates every assembled `TestDefinition` through `parseTestDefinition()` from `testPackage.ts` rather than duplicating validation rules.
+- **Dev-only direct save (`POST /__dev/save-test`):** Implement a minimal `configureServer` Vite plugin in `workspace/vite.config.ts` (runs ONLY in `vite` dev server, never in production or preview). Validate token format (`/^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/`), verify resolved path stays strictly inside `workspace/public/tests/`, check payload JSON + token parity, and write `<token>.json` cleanly for instant `#/t/<token>` preview.
+- **Keep V1 simple:** Create new tests from `exercise/*.json` only; no drag-and-drop imports, inline question editing, or loading existing published tests.
 
 ## Dependency Graph
 
 ```text
 test-package (implemented)
-  ├── Task 1: examSession.ts + examSession.test.ts
-  └── Task 2: examStorage.ts + examStorage.test.ts
+  ├── Task 1: teacherBuilder.ts + teacherBuilder.test.ts (pure TDD utilities)
+  └── Task 2: teacherBank.ts (dev-only glob) + vite.config.ts (dev-only POST /__dev/save-test)
                 │
                 ▼
-      Task 3: useExamStore.ts + useExamStore.test.ts
-                │
-        ┌───────┴───────┐
-        ▼               ▼
-  Task 4: AppShell,   Task 5: components/exam/*
-  index.css,          (ExamIntro, QuestionPalette,
-  AccessGate          SubmitConfirmDialog, ExamScorecard)
-        └───────┬───────┘
-                ▼
-      Task 6: TestRunner.tsx + App.tsx routing
+      Task 3: components/teacher/TestMetadataForm.tsx + QuestionPicker.tsx
                 │
                 ▼
-      Task 7: Retire legacy workbook files + migrate questionValidation.test.ts + bundle leak verification
+      Task 4: pages/TeacherBuilder.tsx + App.tsx (DEV-only route) + AppShell.tsx (DEV-only link)
 ```
 
 ## Task List
 
 See `tasks/todo.md` for full acceptance criteria, verification commands, and file scopes.
 
-### Phase 1: Pure Exam Engine & State Machine
-- [x] Task 1: Implement pure grading, shuffling, timer, and summary utilities (`examSession.ts`)
-- [x] Task 2: Implement per-token `localStorage` persistence (`examStorage.ts`)
-- [x] Task 3: Implement Zustand exam state machine (`useExamStore.ts`)
+### Phase 1: Pure Builder Utilities & Dev-Only Save Middleware
+- [x] Task 1: Implement pure token generation, random sampling, validation, and serialization (`teacherBuilder.ts`)
+- [x] Task 2: Add dev-only question bank loader (`teacherBank.ts`) and dev-only save endpoint (`vite.config.ts`)
 
-### Checkpoint: Core Exam Engine
-- [x] All unit tests (`examSession`, `examStorage`, `useExamStore`) pass and `npm run check` succeeds
+### Checkpoint: Builder Core Ready
+- [x] `npm run test` passes (including `teacherBuilder.test.ts`) and `npm run check` succeeds
 
-### Phase 2: Student UI & Routing
-- [x] Task 4: Revamp `AppShell`, add print CSS, and build `AccessGate` (`#/`)
-- [x] Task 5: Build Azota exam UI components (`ExamIntro`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
-- [x] Task 6: Build `TestRunner` (`#/t/:token`) and rewire `App.tsx` routes
+### Phase 2: Teacher Builder UI & Dev-Only Wiring
+- [x] Task 3: Build `TestMetadataForm` and `QuestionPicker` components
+- [x] Task 4: Build `TeacherBuilder` page (Save + Instant Preview, Download, Copy Link) and wire DEV-only route/header link
 
-### Checkpoint: UI & Routing Integrated
-- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` pass
-
-### Phase 3: Legacy Retirement & Verification
-- [x] Task 7: Migrate `questionValidation.test.ts`, remove legacy workbook files and `core-grammar.json`, and verify zero-leak production bundle
-
-### Checkpoint: Module Complete
-- [x] Full verification suite (`test`, `check`, `lint`, `build`) passes
-- [x] `workspace/dist/assets/*.js` contains zero `exercise/*.json` content
-- [x] Runtime browser check verifies `#/`, `#/t/sample-past-simple`, reload resume, submit/scorecard, and `#/t/does-not-exist`
+### Checkpoint: Module Complete & Bundle Isolation Verified
+- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` all pass
+- [x] Production bundle check proves `workspace/dist/assets/*.js` has zero `TeacherBuilder`, `teacherBank`, or `exercise/*.json` strings
+- [x] Live dev browser verification (`npm run dev`) confirms `#/teacher` compose → Save to `public/tests/` → instant Preview `#/t/<token>` works end-to-end (cleaning up temporary test file afterward)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Corrupted or stale `localStorage` draft after teacher edits a test's questions | Med (crashes or orphaned answers on reload) | Validate stored `questionOrder` against current `LoadedTest` question IDs in `examStorage.ts`; safely fall back to clean `intro` state on mismatch |
-| Timer drift or reload exploit on timed exams | Med (student gets extra time on refresh) | Anchor timer to persisted `endsAt` ISO timestamp and auto-submit immediately if `Date.now() >= Date.parse(endsAt)` on reload |
-| Double-submit race between countdown timer and manual submit button | Low (duplicate attempt increment) | Guard `submitExam()` in `useExamStore` so it is strictly a no-op unless `phase === "taking"` |
-| Residual legacy import pulling `exercise/*.json` into production bundle | High (breaks isolation invariant) | Delete `grammarBank.ts`, `useGrammarStore.ts`, `core-grammar.json`, and inspect built `dist/assets/*.js` in Task 7 |
+| Production build accidentally bundles `TeacherBuilder` or `exercise/*.json` | High (violates core isolation invariant) | Keep `import.meta.glob` strictly inside `teacherBank.ts` (imported only by `TeacherBuilder.tsx`), guard `App.tsx` lazy import behind `import.meta.env.DEV`, and scan `workspace/dist/assets/*.js` after `npm run build` |
+| Path traversal or arbitrary writes via `POST /__dev/save-test` | High (local filesystem safety) | Enforce strict token regex (`^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$`), `path.resolve` prefix check inside `workspace/public/tests`, `1MB` body limit, and `configureServer`-only registration |
+| Vite dev server `fs.allow` or `public/tests/` reload race after saving | Low (preview 404 right after save) | Write file synchronously/awaited before returning `200 OK` from `/__dev/save-test`, and `loadTestByToken` already fetches with `{ cache: "no-cache" }` |
 
 ## Open Questions
 

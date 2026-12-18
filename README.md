@@ -2,7 +2,7 @@
 
 A static, link-isolated English grammar testing web app hosted on GitHub Pages. Students only access individual tests through direct links (`#/t/<token>`), while teachers compose tests locally from `exercise/*.json` in dev mode.
 
-> **Revamp Status:** In progress under Spec-Driven Development. See [spec/capability-map.md](spec/capability-map.md) for the active module roadmap and specs.
+> **Revamp Status:** V1 complete (`test-package`, `exam-runner`, and dev-only `teacher-builder`). See [spec/capability-map.md](spec/capability-map.md) for the module specs and architecture.
 
 ## Project Map
 
