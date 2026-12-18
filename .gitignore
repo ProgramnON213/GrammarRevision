@@ -1,0 +1,17 @@
+# Secrets & keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
+*.sw?
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log
