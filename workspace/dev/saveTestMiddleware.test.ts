@@ -181,6 +181,16 @@ describe("createSaveTestMiddleware", () => {
       }),
     });
     expect(schemaRes.statusCode).toBe(400);
+
+    const dupTest = createValidTest("dup-q-1234");
+    dupTest.questions.push({ ...dupTest.questions[0] });
+    const dupRes = await invokeMiddleware(handler, {
+      body: JSON.stringify({
+        token: "dup-q-1234",
+        content: JSON.stringify(dupTest),
+      }),
+    });
+    expect(dupRes.statusCode).toBe(400);
     expect(fs.readdirSync(tempDir)).toEqual([]);
   });
 

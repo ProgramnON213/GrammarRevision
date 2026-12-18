@@ -5,7 +5,7 @@ import type {
   TestSettings,
   TestToken,
 } from "@/types/test";
-import { parseQuestionsValue } from "@/utils/questionValidation";
+import { parseQuestionsValue } from "./questionValidation";
 
 const TOKEN_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/;
 const MAX_TITLE_LENGTH = 160;
