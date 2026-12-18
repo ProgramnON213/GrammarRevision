@@ -18,6 +18,7 @@ import {
   formatSummaryText,
   type ExamResult,
 } from "@/utils/examSession";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -33,7 +34,7 @@ type ExamScorecardProps = {
 
 export default function ExamScorecard({ result, settings, onRetake }: ExamScorecardProps) {
   const [filter, setFilter] = useState<ReviewFilter>("all");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback();
 
   const incorrectCount = result.totalQuestions - result.correctCount;
   const visibleItems = result.items
@@ -44,25 +45,8 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
       return true;
     });
 
-  async function handleCopySummary() {
-    const text = formatSummaryText(result);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.setAttribute("readonly", "true");
-      textarea.style.position = "absolute";
-      textarea.style.left = "-9999px";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    }
+  function handleCopySummary() {
+    void copy(formatSummaryText(result));
   }
 
   return (

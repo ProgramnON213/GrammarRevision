@@ -28,6 +28,7 @@ import QuestionPicker from "@/components/teacher/QuestionPicker";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { cn } from "@/lib/utils";
 
 const BASE_URL_STORAGE_KEY = "azota-teacher-base-url-v1";
@@ -61,7 +62,7 @@ export default function TeacherBuilder() {
   }));
   const [selectedQuestions, setSelectedQuestions] = useState<ParsedQuestion[]>([]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
-  const [copiedLink, setCopiedLink] = useState(false);
+  const { copied: copiedLink, copy: copyShareUrl } = useCopyFeedback();
 
   const trimmedToken = token.trim();
   const tokenValid = isValidTestToken(trimmedToken);
@@ -218,15 +219,8 @@ export default function TeacherBuilder() {
     URL.revokeObjectURL(url);
   }
 
-  async function handleCopyShareUrl() {
-    if (!shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Fallback: ignore if clipboard is blocked
-    }
+  function handleCopyShareUrl() {
+    void copyShareUrl(shareUrl);
   }
 
   const savedForCurrentToken =

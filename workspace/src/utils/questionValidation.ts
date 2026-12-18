@@ -109,17 +109,3 @@ export function parseQuestionsValue(
 
   return { parsed, issues };
 }
-
-export function groupByCategory(items: ParsedQuestion[]): Map<string, Map<string, ParsedQuestion[]>> {
-  const map = new Map<string, Map<string, ParsedQuestion[]>>();
-  for (const it of items) {
-    const cat = it.question.category;
-    const sub = it.question.subcategory;
-    const catMap = map.get(cat) ?? new Map<string, ParsedQuestion[]>();
-    const subArr = catMap.get(sub) ?? [];
-    subArr.push(it);
-    catMap.set(sub, subArr);
-    map.set(cat, catMap);
-  }
-  return map;
-}
