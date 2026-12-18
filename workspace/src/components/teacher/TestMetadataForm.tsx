@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import type { TestSettings } from "@/types/test";
 import { isValidTestToken } from "@/utils/testPackage";
@@ -73,8 +74,20 @@ export default function TestMetadataForm({
   const tokenValid = isValidTestToken(trimmedToken);
   const titleValid = title.trim().length > 0 && title.trim().length <= 160;
   const isTimed = settings.timeLimitMinutes !== null;
+  const [minutesDraft, setMinutesDraft] = useState<string>(() =>
+    settings.timeLimitMinutes !== null ? String(settings.timeLimitMinutes) : "15"
+  );
+
+  useEffect(() => {
+    if (settings.timeLimitMinutes !== null) {
+      setMinutesDraft(String(settings.timeLimitMinutes));
+    }
+  }, [settings.timeLimitMinutes]);
 
   function handleTimedToggle(checked: boolean) {
+    if (checked) {
+      setMinutesDraft("15");
+    }
     onSettingsChange({
       ...settings,
       timeLimitMinutes: checked ? 15 : null,
@@ -82,13 +95,21 @@ export default function TestMetadataForm({
   }
 
   function handleMinutesChange(raw: string) {
+    setMinutesDraft(raw);
     const parsed = Number.parseInt(raw, 10);
-    if (Number.isNaN(parsed)) {
-      onSettingsChange({ ...settings, timeLimitMinutes: 1 });
-      return;
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > 300) return;
+    if (parsed !== settings.timeLimitMinutes) {
+      onSettingsChange({ ...settings, timeLimitMinutes: parsed });
     }
-    const clamped = Math.min(300, Math.max(1, parsed));
-    onSettingsChange({ ...settings, timeLimitMinutes: clamped });
+  }
+
+  function handleMinutesBlur() {
+    const parsed = Number.parseInt(minutesDraft, 10);
+    const clamped = Number.isNaN(parsed) ? 15 : Math.min(300, Math.max(1, parsed));
+    setMinutesDraft(String(clamped));
+    if (clamped !== settings.timeLimitMinutes) {
+      onSettingsChange({ ...settings, timeLimitMinutes: clamped });
+    }
   }
 
   function handleToggle(key: BooleanSettingKey, checked: boolean) {
@@ -240,8 +261,9 @@ export default function TestMetadataForm({
                 type="number"
                 min={1}
                 max={300}
-                value={settings.timeLimitMinutes ?? 15}
+                value={minutesDraft}
                 onChange={(event) => handleMinutesChange(event.target.value)}
+                onBlur={handleMinutesBlur}
                 className="w-20 rounded-lg bg-white/80 px-2.5 py-1 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/10"
               />
               <span className="text-xs text-[color:var(--muted)]">minutes (1–300)</span>
