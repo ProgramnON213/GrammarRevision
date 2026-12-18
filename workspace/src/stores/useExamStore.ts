@@ -254,6 +254,9 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
     selectAnswer: (questionId: QuestionId, option: string) => {
       const state = get();
       if (state.phase !== "taking" || !state.test) return;
+      if (!state.questionOrder.includes(questionId)) return;
+      const validOptions = state.optionOrders[questionId];
+      if (!validOptions || !validOptions.includes(option)) return;
 
       set((s) => ({
         answers: { ...s.answers, [questionId]: option },
@@ -264,6 +267,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
     toggleFlag: (questionId: QuestionId) => {
       const state = get();
       if (state.phase !== "taking" || !state.test) return;
+      if (!state.questionOrder.includes(questionId)) return;
 
       set((s) => {
         const exists = s.flaggedIds.includes(questionId);

@@ -1,6 +1,7 @@
-import type { QuestionId } from "@/types/grammar";
+import type { Question, QuestionId } from "@/types/grammar";
 import type { TestToken } from "@/types/test";
-import type { ExamResult } from "@/utils/examSession";
+import type { ExamResult, GradedQuestion } from "@/utils/examSession";
+import { validateQuestion } from "@/utils/questionValidation";
 
 const EXAM_STORAGE_PREFIX = "azota-exam-v1:";
 
@@ -125,6 +126,32 @@ function parseDraftRecord(
   };
 }
 
+function isNonNegativeFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function parseGradedItems(rawItems: unknown): GradedQuestion[] | null {
+  if (!Array.isArray(rawItems)) return null;
+  const items: GradedQuestion[] = [];
+
+  for (const rawItem of rawItems) {
+    if (!isPlainObject(rawItem)) return null;
+    if (typeof rawItem.questionId !== "string" || rawItem.questionId.length === 0) return null;
+    if (rawItem.chosen !== null && typeof rawItem.chosen !== "string") return null;
+    if (typeof rawItem.correct !== "boolean") return null;
+    if (validateQuestion(rawItem.question) !== null) return null;
+
+    items.push({
+      questionId: rawItem.questionId,
+      question: rawItem.question as Question,
+      chosen: rawItem.chosen,
+      correct: rawItem.correct,
+    });
+  }
+
+  return items;
+}
+
 function parseSubmittedRecord(
   raw: Record<string, unknown>,
   token: TestToken
@@ -138,23 +165,41 @@ function parseSubmittedRecord(
     !isValidIsoDate(r.startedAt) ||
     !isValidIsoDate(r.submittedAt) ||
     (r.submitReason !== "manual" && r.submitReason !== "timeout") ||
-    typeof r.durationSeconds !== "number" ||
-    typeof r.totalQuestions !== "number" ||
-    typeof r.answeredCount !== "number" ||
-    typeof r.correctCount !== "number" ||
-    typeof r.scoreOutOf10 !== "number" ||
-    !Array.isArray(r.items)
+    !isNonNegativeFiniteNumber(r.durationSeconds) ||
+    !isNonNegativeFiniteNumber(r.totalQuestions) ||
+    !isNonNegativeFiniteNumber(r.answeredCount) ||
+    !isNonNegativeFiniteNumber(r.correctCount) ||
+    !isNonNegativeFiniteNumber(r.scoreOutOf10) ||
+    r.scoreOutOf10 > 10
   ) {
     return null;
   }
 
+  const items = parseGradedItems(r.items);
+  if (!items) return null;
+
   const attemptCount = isPositiveInt(raw.attemptCount) ? raw.attemptCount : 1;
+
+  const result: ExamResult = {
+    token,
+    testTitle: r.testTitle,
+    studentName: r.studentName,
+    startedAt: r.startedAt,
+    submittedAt: r.submittedAt,
+    submitReason: r.submitReason,
+    durationSeconds: r.durationSeconds,
+    totalQuestions: r.totalQuestions,
+    answeredCount: r.answeredCount,
+    correctCount: r.correctCount,
+    scoreOutOf10: r.scoreOutOf10,
+    items,
+  };
 
   return {
     version: 1,
     status: "submitted",
     token,
-    result: r as unknown as ExamResult,
+    result,
     attemptCount,
   };
 }

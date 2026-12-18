@@ -150,4 +150,38 @@ describe("examStorage", () => {
     expect(saveStoredExam("sample-past-simple", sampleDraft, brokenStorage)).toBe(false);
     expect(clearStoredExam("sample-past-simple", brokenStorage)).toBe(false);
   });
+
+  it("rejects submitted records with malformed graded items or out-of-range scores", () => {
+    const storage = createMemoryStorage();
+
+    storage.setItem(
+      getExamStorageKey("sample-past-simple"),
+      JSON.stringify({
+        ...sampleSubmitted,
+        result: { ...sampleSubmitted.result, items: [null] },
+      })
+    );
+    expect(loadStoredExam("sample-past-simple", ["q_1", "q_2"], storage)).toBeNull();
+
+    storage.setItem(
+      getExamStorageKey("sample-past-simple"),
+      JSON.stringify({
+        ...sampleSubmitted,
+        result: {
+          ...sampleSubmitted.result,
+          items: [{ questionId: "q_1", question: { bad: true }, chosen: null, correct: false }],
+        },
+      })
+    );
+    expect(loadStoredExam("sample-past-simple", ["q_1", "q_2"], storage)).toBeNull();
+
+    storage.setItem(
+      getExamStorageKey("sample-past-simple"),
+      JSON.stringify({
+        ...sampleSubmitted,
+        result: { ...sampleSubmitted.result, scoreOutOf10: 99 },
+      })
+    );
+    expect(loadStoredExam("sample-past-simple", ["q_1", "q_2"], storage)).toBeNull();
+  });
 });

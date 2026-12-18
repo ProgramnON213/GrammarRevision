@@ -200,4 +200,23 @@ describe("useExamStore", () => {
     expect(store.getState().loadStatus).toBe("error");
     expect(store.getState().errorCode).toBe("NOT_FOUND");
   });
+
+  it("ignores unknown question IDs and options not belonging to the question", async () => {
+    const store = createExamStore({
+      fetchImpl: createFetchMock(createSamplePayload({ requireStudentName: false })),
+      storage: createMemoryStorage(),
+      now: () => Date.parse("2026-12-18T10:00:00.000Z"),
+    });
+
+    await store.getState().loadTest("sample-past-simple");
+    store.getState().startExam("");
+    const [q1] = store.getState().questionOrder;
+
+    store.getState().selectAnswer("q_nonexistent", "played");
+    store.getState().selectAnswer(q1, "forged-option");
+    store.getState().toggleFlag("q_nonexistent");
+
+    expect(store.getState().answers).toEqual({});
+    expect(store.getState().flaggedIds).toEqual([]);
+  });
 });
