@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedTest } from "@/types/test";
 import {
   formatDuration,
@@ -7,6 +7,7 @@ import {
   formatSummaryText,
   gradeExam,
   prepareExamOrder,
+  startCountdown,
 } from "@/utils/examSession";
 
 const sampleTest: LoadedTest = {
@@ -179,5 +180,41 @@ describe("formatting helpers", () => {
     expect(summary).toContain("2 / 3");
     expect(summary).toContain("3m 5s");
     expect(summary).not.toContain("%");
+  });
+});
+
+describe("startCountdown", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("emits only on whole-second changes and invokes onExpire exactly once at 0", () => {
+    vi.useFakeTimers();
+    let nowMs = 10_000;
+    const endMs = 12_000;
+    const ticks: number[] = [];
+    const onExpire = vi.fn();
+
+    const stop = startCountdown(endMs, (sec) => ticks.push(sec), onExpire, () => nowMs);
+    expect(ticks).toEqual([2]);
+    expect(onExpire).not.toHaveBeenCalled();
+
+    // Advance 500ms: still 2 seconds remaining (Math.ceil(1.5) === 2) -> no redundant emit
+    nowMs = 10_500;
+    vi.advanceTimersByTime(500);
+    expect(ticks).toEqual([2]);
+
+    // Cross into 1 second remaining
+    nowMs = 11_200;
+    vi.advanceTimersByTime(500);
+    expect(ticks).toEqual([2, 1]);
+
+    // Expire and keep ticking -> onExpire fires once
+    nowMs = 12_100;
+    vi.advanceTimersByTime(1000);
+    expect(ticks).toEqual([2, 1, 0]);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+
+    stop();
   });
 });

@@ -130,6 +130,41 @@ export function formatRemainingTime(remainingMs: number): string {
   return `${padTwo(minutes)}:${padTwo(seconds)}`;
 }
 
+export function startCountdown(
+  endMs: number,
+  onSecondChange: (seconds: number) => void,
+  onExpire: () => void,
+  now: () => number = Date.now
+): () => void {
+  let lastSeconds: number | null = null;
+  let expired = false;
+
+  const tick = () => {
+    const leftMs = endMs - now();
+    if (leftMs <= 0) {
+      if (lastSeconds !== 0) {
+        lastSeconds = 0;
+        onSecondChange(0);
+      }
+      if (!expired) {
+        expired = true;
+        onExpire();
+      }
+      return;
+    }
+
+    const nextSeconds = Math.ceil(leftMs / 1000);
+    if (nextSeconds !== lastSeconds) {
+      lastSeconds = nextSeconds;
+      onSecondChange(nextSeconds);
+    }
+  };
+
+  tick();
+  const intervalId = setInterval(tick, 250);
+  return () => clearInterval(intervalId);
+}
+
 export function formatDuration(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(clamped / 3600);

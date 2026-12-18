@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 
 type Theme = "light" | "dark";
 
-function readInitialTheme(): Theme {
+export function readInitialTheme(): Theme {
   if (typeof window === "undefined") return "light";
   try {
     const savedTheme = window.localStorage.getItem("theme");
