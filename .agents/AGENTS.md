@@ -30,13 +30,18 @@ Run all commands from `workspace/`:
 ## Project Structure
 
 - `spec/` — Approved capability map and per-module specifications (`SPEC-<module>.md`)
+- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-003`)
 - `tasks/` — Technical implementation plans (`plan.md`) and task checklists (`todo.md`)
 - `exercise/` — Authoritative teacher question bank JSON files (source material for tests; never bundled into production)
 - `workspace/public/tests/` — Published static test packages (`<token>.json`), fetched on demand at runtime
+- `workspace/dev/` — Dev-only Node middleware helpers (`saveTestMiddleware.ts` + tests; never bundled into production)
 - `workspace/src/types/` — Shared TypeScript domain contracts (`grammar.ts`, `test.ts`)
 - `workspace/src/utils/` — Pure parsing, validation, loading, grading, and storage utilities (with colocated `*.test.ts`)
+- `workspace/src/hooks/` — Reusable React hooks (`useTheme.ts`, `useCopyFeedback.ts`)
 - `workspace/src/stores/` — Zustand state stores (selective selectors only)
-- `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`, etc.)
+- `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`)
+- `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
+- `workspace/src/components/teacher/` — Dev-only teacher builder components (`TestMetadataForm`, `QuestionPicker`)
 - `workspace/src/pages/` — Route-level views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 
 ## Architectural Invariants
@@ -59,11 +64,14 @@ Run all commands from `workspace/`:
 
 ## Code Conventions
 
+- TypeScript runs with `"strict": true` (`workspace/tsconfig.json`).
 - Functional React components with hooks; colocate tests next to source (`foo.ts` -> `foo.test.ts`).
 - Use `cn()` from `@/lib/utils` for conditional Tailwind classes and CSS custom properties (`--paper`, `--ink`, `--card`, `--border`, `--accent`, `--accent-2`).
+- Treat URL params, fetched test JSON, and `localStorage` values as untrusted: wrap every `localStorage` read/write in `try/catch` and validate shapes before using them in state or DOM classes.
+- Keep `workspace/dev/saveTestMiddleware.ts` strictly dev-only (`command === "serve"` in `vite.config.ts`) and enforce same-origin localhost checks, `application/json` content-type, schema validation, and symlink-safe path confinement inside `workspace/public/tests/`.
 - Use selective Zustand selectors in components to prevent unnecessary re-renders:
   ```tsx
-  const status = useExamStore((s) => s.status);
+  const phase = useExamStore((s) => s.phase);
   const selectAnswer = useExamStore((s) => s.selectAnswer);
   ```
 

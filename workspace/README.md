@@ -1,7 +1,6 @@
-# Grammar Workbook
+# Grammar Exam — Frontend Workspace
 
-A grammar practice website built with React, TypeScript, Vite, Tailwind, and Zustand.
-It loads question banks from JSON files under `src/data`.
+This directory contains the Vite + React + TypeScript application for the Azota-style, link-isolated English grammar test platform. See the repository root [README.md](../README.md) and [spec/capability-map.md](../spec/capability-map.md) for full architecture and specifications.
 
 ## Local Development
 
@@ -10,64 +9,21 @@ npm install
 npm run dev
 ```
 
-## Data Source
+- Student Access Gate: `#/`
+- Direct student test link: `#/t/<token>` (loads `./tests/<token>.json` from `public/tests/`)
+- Dev-only Teacher Test Builder: `#/teacher` (loads `../exercise/*.json` in dev mode only; completely excluded from production builds)
 
-- Add one or more `.json` files under `src/data/`
-- Each file can contain an array of objects like:
+## Authoring & Publishing Tests
 
-```json
-[
-  {
-    "category": "Tenses",
-    "subcategory": "Past Simple",
-    "question": "We _____ (play) soccer at the park yesterday.",
-    "options": ["play", "played", "playing", "plays"],
-    "correctAnswer": "played",
-    "explanation": "For regular verbs in the Past Simple, we add '-ed' to the end of the base verb."
-  }
-]
-```
+1. Keep raw question banks in `../exercise/*.json` (validated by Vitest; never bundled into `dist/`).
+2. Run `npm run dev` and open `#/teacher` to compose a test and save `<token>.json` to `public/tests/`.
+3. Commit `public/tests/<token>.json` and push to `main` to publish via GitHub Pages (`.github/workflows/deploy.yml`).
 
-## GitHub Pages
-
-This repo is configured for GitHub Pages deployment through GitHub Actions.
-
-### 1. Create a GitHub repository
-
-Create a new repository on GitHub, then connect this project to it:
+## Verification
 
 ```bash
-git init
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git push -u origin main
-```
-
-### 2. Enable GitHub Pages
-
-- Open your repository on GitHub
-- Go to `Settings` → `Pages`
-- Under `Build and deployment`, set `Source` to `GitHub Actions`
-
-### 3. Deploy
-
-Every push to `main` triggers the workflow in `.github/workflows/deploy.yml` and publishes the site.
-
-Your site URL will be:
-
-```text
-https://<your-username>.github.io/<your-repo>/
-```
-
-Because the app uses `HashRouter`, in-app routes will work correctly on GitHub Pages.
-
-## Validation
-
-```bash
-npm run check
-npm run lint
-npm run test
-npm run build
+npm run check   # TypeScript strict type-check (tsc -b --noEmit)
+npm run lint    # ESLint check
+npm run test    # Vitest unit & schema validation tests
+npm run build   # Type-check and build production bundle to dist/
 ```

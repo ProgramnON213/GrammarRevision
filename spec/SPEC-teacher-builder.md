@@ -35,9 +35,14 @@ Files added or modified by `teacher-builder`:
 
 ```text
 workspace/
-├── vite.config.ts                        → Add dev-only configureServer middleware POST /__dev/save-test -> workspace/public/tests/<token>.json
+├── vite.config.ts                        → Registers devTeacherSavePlugin() strictly when command === "serve" and disables production sourcemaps
+├── dev/
+│   ├── saveTestMiddleware.ts             → Hardened dev-only POST /__dev/save-test middleware (localhost same-origin, JSON content-type, schema validation, symlink-safe path confinement)
+│   └── saveTestMiddleware.test.ts        → Unit tests for middleware origin/host checks, content-type, size limit, schema validation, and symlink/traversal rejection
 └── src/
     ├── App.tsx                           → Add DEV-only lazy route #/teacher inside import.meta.env.DEV guard
+    ├── hooks/
+    │   └── useCopyFeedback.ts            → Shared clipboard copy hook with fallback and transient confirmation
     ├── components/
     │   ├── AppShell.tsx                  → Show subtle "Teacher Builder" nav button ONLY when import.meta.env.DEV is true
     │   └── teacher/
@@ -98,7 +103,7 @@ workspace/
   - Selected questions summary list with remove (`×`) and move up/down controls (so ordered tests keep exact teacher order when `shuffleQuestions` is `false`).
 - **Export, Direct Save & Instant Preview Panel:**
   - Displays live readiness checklist (valid title, valid token, >= 1 question, zero schema errors).
-  - **Save & Preview**: `POST /__dev/save-test` writes the schema-validated `<token>.json` directly into `workspace/public/tests/<token>.json` (strictly validated on the dev server: token matches `/^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/`, resolved file path stays inside `workspace/public/tests/`, payload passes JSON & `token` check) and enables one-click **Open Preview (`#/t/<token>`)** immediately!
+  - **Save & Preview**: `POST /__dev/save-test` (`workspace/dev/saveTestMiddleware.ts`, registered only when `command === "serve"`) writes the schema-validated `<token>.json` directly into `workspace/public/tests/<token>.json` — enforcing same-origin localhost checks, `application/json` content-type, 1 MB body cap, full `TestDefinition` + question schema validation, and symlink-safe path confinement inside `workspace/public/tests/` — and enables one-click **Open Preview (`#/t/<token>`)** immediately!
   - **Download `<token>.json`**: fallback browser download of the serialized, schema-verified JSON file.
   - **Copy student link**: copies `buildShareableTestUrl(token, shareBaseUrl)` with inline "Copied!" confirmation.
 

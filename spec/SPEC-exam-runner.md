@@ -41,9 +41,13 @@ workspace/src/
 │   ├── ui/                             → Reused unchanged (Button.tsx, Card.tsx, Pill.tsx)
 │   └── exam/
 │       ├── ExamIntro.tsx               → Pre-exam info card (title, rules, optional required student name, Start button)
+│       ├── ExamTimer.tsx               → Isolated drift-free countdown timer derived from endsAt
 │       ├── QuestionPalette.tsx         → Azota-style numbered grid (current, answered, flagged, unanswered states)
 │       ├── SubmitConfirmDialog.tsx     → Accessible confirmation dialog warning about unanswered/flagged questions
 │       └── ExamScorecard.tsx           → Post-submit scorecard, Print/Save PDF, Copy Summary, Retake, and Review tabs
+├── hooks/
+│   ├── useTheme.ts                     → Theme toggle with validated localStorage persistence
+│   └── useCopyFeedback.ts              → Clipboard copy helper with fallback and transient copied state
 ├── pages/
 │   ├── AccessGate.tsx                  → #/ student gate (enter test code or paste link -> navigates to #/t/:token)
 │   └── TestRunner.tsx                  → #/t/:token orchestrator (loading, error, intro, taking, submitted phases)
@@ -131,7 +135,7 @@ const currentIndex = useExamStore((s) => s.currentIndex);
 const selectAnswer = useExamStore((s) => s.selectAnswer);
 ```
 
-All custom styling uses `cn()` and the existing theme variables (`--paper`, `--ink`, `--muted`, `--accent`, `--accent-2`, `--card`, `--border`). Avoid `strictNullChecks`-dependent union narrowing (use `"test" in result` / `"code" in result` consistently with `workspace/tsconfig.json`).
+All custom styling uses `cn()` and the existing theme variables (`--paper`, `--ink`, `--muted`, `--accent`, `--accent-2`, `--card`, `--border`). TypeScript enforces `"strict": true` in `workspace/tsconfig.json`, and all `localStorage` records (both in-progress drafts and submitted results) and store actions (`selectAnswer`, `toggleFlag`) validate shapes, question IDs, and allowed options at runtime.
 
 ## Testing Strategy
 

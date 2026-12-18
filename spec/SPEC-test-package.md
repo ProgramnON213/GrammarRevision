@@ -43,7 +43,7 @@ workspace/
     │   └── test.ts                  → New: TestToken, TestSettings, TestDefinition, LoadedTest, TestLoadResult
     └── utils/
         ├── questionValidation.ts    → New pure module: buildQuestionId, validateQuestion, parseQuestionsText, parseQuestionsValue (NO import.meta.glob)
-        ├── grammarBank.ts           → Re-exports pure helpers from questionValidation.ts (keeps legacy bundled glob isolated until exam-runner retires it)
+        ├── grammarBank.ts           → Temporary bridge re-exporting questionValidation.ts (retired in exam-runner)
         ├── testPackage.ts           → New: token validation, URL extraction/building, TestDefinition parser/validator, loadTestByToken()
         ├── testPackage.test.ts      → New: unit tests for token rules, URL extraction, schema validation, and fetch error states
         └── questionBanks.test.ts    → Extended to validate workspace/public/tests/*.json against TestDefinition schema (including filename === token)
