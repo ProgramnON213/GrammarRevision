@@ -219,4 +219,25 @@ describe("useExamStore", () => {
     expect(store.getState().answers).toEqual({});
     expect(store.getState().flaggedIds).toEqual([]);
   });
+
+  it("flags storageWarning when localStorage writes fail during an exam", async () => {
+    const failingStorage: StorageLike = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: () => {},
+    };
+    const store = createExamStore({
+      fetchImpl: createFetchMock(createSamplePayload({ requireStudentName: false })),
+      storage: failingStorage,
+      now: () => Date.parse("2026-12-18T10:00:00.000Z"),
+    });
+
+    await store.getState().loadTest("sample-past-simple");
+    expect(store.getState().storageWarning).toBe(false);
+
+    store.getState().startExam("");
+    expect(store.getState().storageWarning).toBe(true);
+  });
 });

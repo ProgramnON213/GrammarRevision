@@ -44,6 +44,7 @@ export type ExamState = {
   endsAt: string | null;
   result: ExamResult | null;
   attemptCount: number;
+  storageWarning: boolean;
 
   loadTest: (token: string) => Promise<void>;
   startExam: (studentName: string) => boolean;
@@ -74,6 +75,7 @@ const INITIAL_DATA = {
   endsAt: null as string | null,
   result: null as ExamResult | null,
   attemptCount: 0,
+  storageWarning: false,
 };
 
 export function createExamStore(deps: ExamStoreDeps = {}) {
@@ -81,8 +83,8 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
   const getRng = () => deps.rng ?? Math.random;
   let requestSeq = 0;
 
-  function persistDraft(state: ExamState) {
-    if (!state.test || state.phase !== "taking" || !state.startedAt) return;
+  function persistDraft(state: ExamState): boolean {
+    if (!state.test || state.phase !== "taking" || !state.startedAt) return true;
     const draft: ExamDraftRecord = {
       version: 1,
       status: "in_progress",
@@ -97,11 +99,19 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
       endsAt: state.endsAt,
       attemptCount: state.attemptCount,
     };
-    saveStoredExam(state.test.token, draft, deps.storage);
+    return saveStoredExam(state.test.token, draft, deps.storage);
   }
 
-  return create<ExamState>((set, get) => ({
-    ...INITIAL_DATA,
+  return create<ExamState>((set, get) => {
+    const syncDraft = () => {
+      const saved = persistDraft(get());
+      if (get().storageWarning !== !saved) {
+        set({ storageWarning: !saved });
+      }
+    };
+
+    return {
+      ...INITIAL_DATA,
 
     loadTest: async (token: string) => {
       requestSeq += 1;
@@ -166,7 +176,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
             result,
             attemptCount: stored.attemptCount,
           };
-          saveStoredExam(test.token, submittedRecord, deps.storage);
+          const saved = saveStoredExam(test.token, submittedRecord, deps.storage);
 
           set({
             ...INITIAL_DATA,
@@ -184,6 +194,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
             endsAt: stored.endsAt,
             result,
             attemptCount: stored.attemptCount,
+            storageWarning: !saved,
           });
           return;
         }
@@ -250,7 +261,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
         attemptCount,
       });
 
-      persistDraft(get());
+      syncDraft();
       return true;
     },
 
@@ -264,7 +275,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
       set((s) => ({
         answers: { ...s.answers, [questionId]: option },
       }));
-      persistDraft(get());
+      syncDraft();
     },
 
     toggleFlag: (questionId: QuestionId) => {
@@ -279,7 +290,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
           : [...s.flaggedIds, questionId];
         return { flaggedIds };
       });
-      persistDraft(get());
+      syncDraft();
     },
 
     goToQuestion: (index: number) => {
@@ -290,7 +301,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
       if (clamped === state.currentIndex) return;
 
       set({ currentIndex: clamped });
-      persistDraft(get());
+      syncDraft();
     },
 
     goNext: () => {
@@ -329,11 +340,12 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
         result,
         attemptCount: state.attemptCount,
       };
-      saveStoredExam(state.test.token, submittedRecord, deps.storage);
+      const saved = saveStoredExam(state.test.token, submittedRecord, deps.storage);
 
       set({
         phase: "submitted",
         result,
+        storageWarning: !saved,
       });
     },
 
@@ -355,6 +367,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
         startedAt: null,
         endsAt: null,
         result: null,
+        storageWarning: false,
       });
     },
 
@@ -362,7 +375,8 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
       requestSeq += 1;
       set({ ...INITIAL_DATA });
     },
-  }));
+    };
+  });
 }
 
 export const useExamStore = createExamStore();

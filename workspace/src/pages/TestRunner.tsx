@@ -52,6 +52,7 @@ export default function TestRunner() {
   const currentIndex = useExamStore((s) => s.currentIndex);
   const endsAt = useExamStore((s) => s.endsAt);
   const result = useExamStore((s) => s.result);
+  const storageWarning = useExamStore((s) => s.storageWarning);
 
   const loadTest = useExamStore((s) => s.loadTest);
   const startExam = useExamStore((s) => s.startExam);
@@ -234,6 +235,16 @@ export default function TestRunner() {
           </Button>
         </div>
       </div>
+
+      {storageWarning && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl bg-[color:var(--accent-2)]/10 px-4 py-2.5 text-xs font-medium text-[color:var(--accent-2)] ring-1 ring-[color:var(--accent-2)]/30"
+        >
+          <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
+          <span>Browser storage is unavailable — your answers will not survive a page refresh.</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_270px]">
         <Card className="p-5 sm:p-7">
