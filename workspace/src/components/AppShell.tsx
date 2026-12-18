@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { Moon, Sun, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/useTheme";
@@ -28,8 +27,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2">
             {import.meta.env.DEV && (
-              <Link
-                to="/teacher"
+              <a
+                href="#/teacher"
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition",
                   "bg-[color:var(--card)] text-[color:var(--ink)] ring-1 ring-[color:var(--border)] hover:bg-white/70 dark:hover:bg-white/10",
@@ -38,7 +37,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               >
                 <Wrench size={14} aria-hidden="true" />
                 <span>Teacher Builder</span>
-              </Link>
+              </a>
             )}
 
             <Button

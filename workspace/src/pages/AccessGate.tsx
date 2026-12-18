@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 import { ArrowRight, KeyRound } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import { navigateHash } from "@/hooks/useHashRoute";
 import { buildTestHashPath, extractTokenFromInput } from "@/utils/testPackage";
 
 export default function AccessGate() {
-  const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -18,7 +17,7 @@ export default function AccessGate() {
       return;
     }
     setError(null);
-    navigate(buildTestHashPath(token));
+    navigateHash(buildTestHashPath(token));
   }
 
   return (

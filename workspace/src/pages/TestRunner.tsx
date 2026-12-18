@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
@@ -36,8 +35,7 @@ function getErrorTitle(errorCode: TestLoadErrorCode | null): string {
   }
 }
 
-export default function TestRunner() {
-  const { token = "" } = useParams<{ token: string }>();
+export default function TestRunner({ token }: { token: string }) {
 
   const loadStatus = useExamStore((s) => s.loadStatus);
   const errorCode = useExamStore((s) => s.errorCode);
@@ -179,13 +177,13 @@ export default function TestRunner() {
                 <span>Try again</span>
               </Button>
             )}
-            <Link
-              to="/"
+            <a
+              href="#/"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-[color:var(--card)] px-4 py-2 text-sm font-medium text-[color:var(--ink)] ring-1 ring-[color:var(--border)] transition hover:bg-white/70 dark:hover:bg-white/10"
             >
               <ArrowLeft size={15} aria-hidden="true" />
               <span>Back to test code entry</span>
-            </Link>
+            </a>
           </div>
         </Card>
       </div>

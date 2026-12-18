@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { ArrowLeft, BookCheck, Clock, FileQuestion, Play, RotateCcw } from "lucide-react";
 import type { LoadedTest } from "@/types/test";
 import Card from "@/components/ui/Card";
@@ -29,13 +28,13 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-4">
-        <Link
-          to="/"
+        <a
+          href="#/"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--muted)] transition hover:text-[color:var(--ink)]"
         >
           <ArrowLeft size={14} aria-hidden="true" />
           <span>Enter a different code</span>
-        </Link>
+        </a>
       </div>
 
       <Card className="p-6 sm:p-8">

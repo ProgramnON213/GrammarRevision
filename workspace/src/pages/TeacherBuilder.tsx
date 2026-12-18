@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   Check,
@@ -246,12 +245,12 @@ export default function TeacherBuilder() {
           </p>
         </div>
 
-        <Link
-          to="/"
+        <a
+          href="#/"
           className="text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline"
         >
           Back to Student Gate
-        </Link>
+        </a>
       </div>
 
       {bank.issues.length > 0 && (
@@ -381,8 +380,8 @@ export default function TeacherBuilder() {
           </Button>
 
           {savedForCurrentToken && (
-            <Link
-              to={buildTestHashPath(saveStatus.token)}
+            <a
+              href={`#${buildTestHashPath(saveStatus.token)}`}
               className={cn(
                 "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition",
                 "bg-[color:var(--accent)] text-white shadow-sm hover:opacity-95 dark:text-[color:var(--paper)]",
@@ -391,7 +390,7 @@ export default function TeacherBuilder() {
             >
               <ExternalLink size={16} aria-hidden="true" />
               <span>Open Preview (#/t/{saveStatus.token})</span>
-            </Link>
+            </a>
           )}
 
           <Button

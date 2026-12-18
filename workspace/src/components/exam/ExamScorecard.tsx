@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
   Check,
   CheckCircle2,
@@ -126,12 +125,12 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
               <span>Retake test</span>
             </Button>
           )}
-          <Link
-            to="/"
+          <a
+            href="#/"
             className="ml-auto text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline"
           >
             Open another test
-          </Link>
+          </a>
         </div>
         <span className="sr-only" aria-live="polite">
           {copied ? "Score summary copied to clipboard." : ""}
