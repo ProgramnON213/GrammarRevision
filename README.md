@@ -1,78 +1,42 @@
-# Grammar Revision Workbook (AI-Optimized Guide)
+# Grammar Revision — Azota-Style Test Platform
 
-Welcome! This repository contains a web-based English grammar practice workbook. If you are an AI coding assistant working on this codebase, please read this document first to align with the architecture, tech stack, and conventions.
+A static, link-isolated English grammar testing web app hosted on GitHub Pages. Students only access individual tests through direct links (`#/t/<token>`), while teachers compose tests locally from `exercise/*.json` in dev mode.
 
-## Codebase Map
+> **Revamp Status:** In progress under Spec-Driven Development. See [spec/capability-map.md](spec/capability-map.md) for the active module roadmap and specs.
 
-- **Root Directory**:
-  - `exercise/`: Raw JSON question banks representing the primary lesson libraries (synced with `workspace/src/data/`).
-  - `.agents/AGENTS.md`: Active agent instructions, project-scoped rules, and configurations.
-  - `workspace/`: The frontend application workspace.
+## Project Map
 
-- **Vite Application (`workspace/src/`)**:
-  - `components/ui/`: Reusable primitive UI buttons, cards, pills.
-  - `components/AppShell.tsx`: Global layout framework and theme toggle handler.
-  - `components/LibraryCatalog.tsx`: Tactile tree-selection sidebar for grammar topics.
-  - `pages/Home.tsx`: Topic catalog screen, responsive drawer container, sample previews.
-  - `pages/Practice.tsx`: Active test quiz screen with keyboard bindings.
-  - `pages/Review.tsx`: Mistakes review interface and retry trigger.
-  - `pages/Progress.tsx`: Stored attempt metrics and accuracy charts.
-  - `pages/Settings.tsx`: Local data exports, imports, wipes, and Developer Tools.
-  - `stores/useGrammarStore.ts`: Global Zustand state containing active session, configurations, progress.
-  - `types/grammar.ts`: Core TypeScript interfaces (`Question`, `ParsedQuestion`, etc.).
-  - `utils/grammarBank.ts`: Question validation, Ndjson parsing, category grouping, and stable question hashing.
-  - `utils/progress.ts`: Serialization mechanisms for browser `localStorage` snapshot persistence.
+- **Context & Specifications**
+  - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
+  - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
+  - `spec/SPEC-*.md` — Per-module specifications
+  - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)
+- **Question Banks & Published Tests**
+  - `exercise/` — Authoritative teacher question banks (JSON arrays of `Question`; never bundled into production)
+  - `workspace/public/tests/` — Published static test packages (`<token>.json`) fetched dynamically at runtime
+- **Frontend Application (`workspace/`)**
+  - `src/types/` — Domain types (`grammar.ts`, `test.ts`)
+  - `src/utils/` — Pure validation, test loading, grading, and persistence helpers + Vitest unit tests
+  - `src/stores/` — Zustand stores
+  - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`)
+  - `src/pages/` — Route views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 
----
+## Tech Stack
 
-## Technical Stack & Dependencies
+- React 18, TypeScript 5, Vite 6, Zustand 5, React Router DOM 7 (`HashRouter`)
+- Tailwind CSS 3, Lucide React
+- Vitest 2, ESLint 9
 
-- **Framework**: React 18, TypeScript 5, Vite 6, React Router DOM 7.
-- **Routing**: `HashRouter` (mandatory for deployment on static hosting sites like GitHub Pages).
-- **State Management**: Zustand 5.
-- **Styling**: Tailwind CSS 3 (configured with PostCSS).
-- **Icons**: Lucide React.
-- **Testing**: Vitest for unit tests.
-- **Linter**: ESLint 9 (uses flat config: `eslint.config.js`).
+## Commands
 
----
+Run from `workspace/`:
 
-## Technical Invariants & Conventions
-
-1. **Routing Invariant**: Always import and use `HashRouter` instead of `BrowserRouter` to prevent routing failures when hosted under sub-paths (e.g. `<user>.github.io/<repo>/`).
-2. **JSON Question Schema**: Every question bank JSON must be an array of objects conforming to the following structure:
-   ```json
-   [
-     {
-       "category": "Tenses",
-       "subcategory": "Past Simple",
-       "question": "We _____ (play) soccer yesterday.",
-       "options": ["play", "played", "playing", "plays"],
-       "correctAnswer": "played",
-       "explanation": "For regular verbs in the Past Simple, we add '-ed' to the end of the base verb."
-     }
-   ]
-   ```
-3. **Local Storage Layout**: Student progress is stored in `localStorage` under the key `grammar-progress-v1`. Its structure matches:
-   ```typescript
-   type ProgressSnapshotV1 = {
-     version: 1;
-     answered: Record<QuestionId, { attempts: number; correct: number; lastAnsweredAt: string }>;
-     missed: Record<QuestionId, { count: number; lastMissedAt: string }>;
-   };
-   ```
-4. **Stable Question Hashing**: Question IDs are stable, computed by hash value in `grammarBank.ts` based on category, subcategory, and question string:
-   `buildQuestionId(q) => q_fnv1aBase36(normalize(category)|normalize(subcategory)|normalize(question))`
-
----
-
-## Commands Reference
-
-All workspace operations must be executed from the `workspace/` directory:
-
-* **Install dependencies**: `npm install`
-* **Local development server**: `npm run dev`
-* **TypeScript compilation check**: `npm run check` (runs `tsc -b --noEmit`)
-* **ESLint verification**: `npm run lint`
-* **Run unit tests**: `npm run test`
-* **Vite build pipeline**: `npm run build`
+```bash
+npm install         # Install dependencies
+npm run dev         # Start local dev server (includes dev-only #/teacher builder)
+npm run check       # TypeScript check (tsc -b --noEmit)
+npm run lint        # ESLint check
+npm run test        # Run Vitest unit tests
+npm run test:watch  # Watch mode for unit tests
+npm run build       # Type-check and build production static bundle to workspace/dist
+```

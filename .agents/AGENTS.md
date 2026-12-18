@@ -1,84 +1,83 @@
-# Project Rules: Grammar Revision Workbook
+# Project Rules: Azota-Style Grammar Test Platform
 
-This project is a web-based grammar practice workbook allowing teachers and students to practice English grammar using custom JSON question banks.
+This project is a static, link-isolated English grammar testing web app deployed on GitHub Pages. Students can only take tests via direct test links (`#/t/<token>`); teachers compose tests locally from `exercise/*.json` using a dev-only builder (`#/teacher`).
+
+## Context Hierarchy
+
+Load context selectively — do not flood sessions with unrelated specs or legacy files:
+1. **Level 1 (Always loaded):** `.agents/AGENTS.md` (this file)
+2. **Level 2 (Per initiative/module):** `spec/capability-map.md` and only the active module's `spec/SPEC-<module>.md`
+3. **Level 3 (Per task):** Active `tasks/plan.md` / `tasks/todo.md` plus the exact source & test files touched by the task
 
 ## Tech Stack
-- **Frontend Core**: React 18, TypeScript 5, Vite 6, Zustand 5 (state management), React Router DOM 7 (`HashRouter`).
-- **Styling**: Tailwind CSS 3 (configured with PostCSS and autoprefixer).
-- **Icons**: Lucide React.
-- **Testing**: Vitest for unit testing.
+
+- **Frontend Core:** React 18, TypeScript 5, Vite 6, Zustand 5, React Router DOM 7 (`HashRouter`)
+- **Styling:** Tailwind CSS 3 (PostCSS + autoprefixer), `cn()` helper in `workspace/src/lib/utils.ts`
+- **Icons:** Lucide React
+- **Testing & Linting:** Vitest 2, ESLint 9 (flat config), `tsc -b --noEmit`
 
 ## Commands
-All commands should be executed from the `workspace/` directory:
-- **Install dependencies**: `npm install`
-- **Development server**: `npm run dev`
-- **Production build**: `npm run build` (runs typescript check and vite build)
-- **Linting**: `npm run lint` (uses ESLint 9)
-- **Type checking**: `npm run check` (runs `tsc -b --noEmit`)
-- **Run tests**: `npm run test`
-- **Watch tests**: `npm run test:watch`
+
+Run all commands from `workspace/`:
+- **Install:** `npm install`
+- **Dev server:** `npm run dev`
+- **Type check:** `npm run check` (`tsc -b --noEmit`)
+- **Lint:** `npm run lint` (`eslint .`)
+- **Unit tests:** `npm run test` (`vitest run`)
+- **Watch tests:** `npm run test:watch`
+- **Production build:** `npm run build` (`tsc -b && vite build`)
+
+## Project Structure
+
+- `spec/` — Approved capability map and per-module specifications (`SPEC-<module>.md`)
+- `tasks/` — Technical implementation plans (`plan.md`) and task checklists (`todo.md`)
+- `exercise/` — Authoritative teacher question bank JSON files (source material for tests; never bundled into production)
+- `workspace/public/tests/` — Published static test packages (`<token>.json`), fetched on demand at runtime
+- `workspace/src/types/` — Shared TypeScript domain contracts (`grammar.ts`, `test.ts`)
+- `workspace/src/utils/` — Pure parsing, validation, loading, grading, and storage utilities (with colocated `*.test.ts`)
+- `workspace/src/stores/` — Zustand state stores (selective selectors only)
+- `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`, etc.)
+- `workspace/src/pages/` — Route-level views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
+
+## Architectural Invariants
+
+1. **HashRouter Only:** Always use `HashRouter` from `react-router-dom` so GitHub Pages sub-path hosting works cleanly.
+2. **Production Bundle Isolation:** Production builds (`npm run build`) must **never** bundle `exercise/**/*.json` or the `TeacherBuilder` UI. Any `import.meta.glob` over `exercise/` and the `#/teacher` route must be strictly gated behind `import.meta.env.DEV` + lazy/dynamic import.
+3. **No Public Catalog:** Never ship an index or directory listing of available test tokens. Students fetch only `./tests/<token>.json` for the token they hold.
+4. **Question Schema Compatibility:** All question items in `exercise/*.json` and inside `TestDefinition.questions` must satisfy the `Question` contract:
+   ```json
+   {
+     "category": "Tenses",
+     "subcategory": "Past Simple",
+     "question": "We _____ (play) soccer yesterday.",
+     "options": ["play", "played", "playing", "plays"],
+     "correctAnswer": "played",
+     "explanation": "For regular verbs in the Past Simple, we add '-ed' to the end of the base verb."
+   }
+   ```
+5. **Deterministic Question IDs:** Compute IDs via `buildQuestionId(q)` (`q_fnv1aBase36(normalize(category)|normalize(subcategory)|normalize(question))`).
 
 ## Code Conventions
-- **Component Styling**: Colocate components and their styles. Use `cn()` utility from `@/lib/utils` for conditional Tailwind classNames.
-- **Routing**: Always use `HashRouter` from `react-router-dom` to ensure clean navigation compatibility with static hostings like GitHub Pages.
-- **Component Architecture**: 
-  - Store reusable UI primitives (like buttons, inputs, pills, cards) in `workspace/src/components/ui/`.
-  - Store pages (main view containers) in `workspace/src/pages/`.
-  - Colocate logic in custom hooks or Zustand stores inside `workspace/src/stores/useGrammarStore.ts`.
-- **JSON Data Structure**: 
-  All question files in `workspace/src/data/` and `exercise/` must be arrays of objects conforming to the `Question` type:
-  ```json
-  [
-    {
-      "category": "Tenses",
-      "subcategory": "Past Simple",
-      "question": "We _____ (play) soccer yesterday.",
-      "options": ["play", "played", "playing", "plays"],
-      "correctAnswer": "played",
-      "explanation": "For regular verbs in the Past Simple, we add '-ed' to the end of the base verb."
-    }
-  ]
+
+- Functional React components with hooks; colocate tests next to source (`foo.ts` -> `foo.test.ts`).
+- Use `cn()` from `@/lib/utils` for conditional Tailwind classes and CSS custom properties (`--paper`, `--ink`, `--card`, `--border`, `--accent`, `--accent-2`).
+- Use selective Zustand selectors in components to prevent unnecessary re-renders:
+  ```tsx
+  const status = useExamStore((s) => s.status);
+  const selectAnswer = useExamStore((s) => s.selectAnswer);
   ```
 
 ## Boundaries
-- **No Secrets**: Never commit `.env` files or hardcode API keys/secrets.
-- **Dependency Control**: Do not add npm packages unless absolutely necessary. Check bundle size impact first.
-- **Project Structure**: Do not create top-level directories outside `workspace/` and `exercise/`. Keep code changes isolated to the Vite app workspace.
-- **Verification**: Always run `npm run test` and `npm run check` in the `workspace/` directory before finalizing changes to ensure there are no TypeScript or Vitest failures.
 
-## Patterns
-### Zustand Store Usage in Components
-Always use selective selector functions to avoid unnecessary re-renders:
-```tsx
-import { useGrammarStore } from "@/stores/useGrammarStore";
-
-export function ExampleComponent() {
-  const bank = useGrammarStore((s) => s.bank);
-  const startSession = useGrammarStore((s) => s.startSession);
-  // ...
-}
-```
-
-### Conditional ClassNames Pattern
-Always use `cn` from `@/lib/utils` for merging Tailwind CSS classes:
-```tsx
-import { cn } from "@/lib/utils";
-
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary";
-}
-
-export function Button({ className, variant = "primary", ...props }: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        "px-4 py-2 rounded-xl transition-all duration-200",
-        variant === "primary" ? "bg-[color:var(--accent)] text-white" : "bg-transparent text-[color:var(--ink)]",
-        className
-      )}
-      {...props}
-    />
-  );
-}
-```
-
+- **Always:**
+  - Run `npm run test`, `npm run check`, and `npm run lint` in `workspace/` before finishing any code task.
+  - Keep specs in `spec/` aligned with any contract or architectural changes before modifying code.
+  - Validate untrusted inputs (URL tokens, fetched JSON payloads, `localStorage` snapshots) at module boundaries.
+- **Ask first:**
+  - Adding new npm dependencies (check bundle size impact first).
+  - Changing the `TestDefinition` or `Question` JSON schema in a breaking way.
+  - Modifying `.github/workflows/deploy.yml` or deployment configuration.
+- **Never:**
+  - Commit `.env` files, secrets, or personal student data.
+  - Bundle `exercise/*.json` or dev-only teacher tools into production builds (`workspace/dist/`).
+  - Remove or skip failing tests without explicit approval.
