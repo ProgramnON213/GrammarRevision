@@ -32,5 +32,5 @@ test-package ──┬──→ exam-runner
 ## Spec Index
 
 - `spec/SPEC-test-package.md` — Module spec for `test-package` *(implemented)*
-- `spec/SPEC-exam-runner.md` — Module spec for `exam-runner` *(next)*
-- `spec/SPEC-teacher-builder.md` — Module spec for `teacher-builder` *(pending)*
+- `spec/SPEC-exam-runner.md` — Module spec for `exam-runner` *(implemented)*
+- `spec/SPEC-teacher-builder.md` — Module spec for `teacher-builder` *(next)*
