@@ -1,0 +1,77 @@
+[
+  {
+    "type": "mcq",
+    "subject": "Toán",
+    "category": "Hàm số",
+    "subcategory": "Bảng biến thiên & Cực trị",
+    "points": 0.25,
+    "question": "Cho hàm số $y = f(x)$ có bảng biến thiên như sau:\n\n| $x$ | $-\\infty$ | $-1$ | $1$ | $+\\infty$ |\n| :--- | :---: | :---: | :---: | :---: |\n| $y'$ | $+$ | $0$ | $-$ | $0$ | $+$ |\n| $y$ | $-\\infty \\nearrow$ | $4$ | $\\searrow 0$ | $\\nearrow +\\infty$ |\n\nGiá trị cực đại của hàm số đã cho bằng bao nhiêu?",
+    "options": ["$-1$", "$0$", "$1$", "$4$"],
+    "correctAnswer": "$4$",
+    "explanation": "Từ bảng biến thiên, $y'$ đổi dấu từ dương sang âm khi đi qua $x = -1$, nên hàm số đạt cực đại tại $x = -1$ với giá trị cực đại $y_{\\text{CĐ}} = 4$."
+  },
+  {
+    "type": "true_false",
+    "subject": "Toán",
+    "category": "Hàm số",
+    "subcategory": "Khảo sát hàm bậc hai",
+    "points": 1,
+    "question": "Cho hàm số $f(x) = x^2 - 4x + 3$. Xét tính đúng sai của các mệnh đề sau:",
+    "statements": [
+      {
+        "text": "Đạo hàm của hàm số là $f'(x) = 2x - 4$.",
+        "correct": true,
+        "explanation": "Áp dụng công thức đạo hàm đa thức: $(x^2 - 4x + 3)' = 2x - 4$."
+      },
+      {
+        "text": "Hàm số đồng biến trên khoảng $(-\\infty; 2)$.",
+        "correct": false,
+        "explanation": "Với $x < 2$ thì $f'(x) = 2x - 4 < 0$, nên hàm số nghịch biến trên $(-\\infty; 2)$."
+      },
+      {
+        "text": "Giá trị nhỏ nhất của $f(x)$ trên $\\mathbb{R}$ bằng $-1$.",
+        "correct": true,
+        "explanation": "$f(x) = (x - 2)^2 - 1 \\ge -1$, dấu bằng xảy ra tại $x = 2$."
+      },
+      {
+        "text": "Phương trình $f(x) = 0$ có hai nghiệm phân biệt $x = -1$ và $x = -3$.",
+        "correct": false,
+        "explanation": "$x^2 - 4x + 3 = (x - 1)(x - 3) = 0 \\Leftrightarrow x = 1$ hoặc $x = 3$."
+      }
+    ],
+    "explanation": "Hàm bậc hai $f(x) = (x - 2)^2 - 1$ có đỉnh $I(2; -1)$, nghịch biến trên $(-\\infty; 2)$, đồng biến trên $(2; +\\infty)$ và cắt trục hoành tại $x = 1, x = 3$."
+  },
+  {
+    "type": "multi_select",
+    "subject": "Toán",
+    "category": "Số học",
+    "subcategory": "Số nguyên tố",
+    "points": 0.5,
+    "question": "Chọn **tất cả** các giá trị là số nguyên tố trong các phương án dưới đây:",
+    "options": ["$2$", "$9$", "$13$", "$21$", "$29$"],
+    "correctAnswers": ["$2$", "$13$", "$29$"],
+    "explanation": "Các số nguyên tố chỉ có hai ước dương là $1$ và chính nó: $2, 13, 29$. Còn $9 = 3^2$ và $21 = 3 \\times 7$ là hợp số."
+  },
+  {
+    "type": "mcq",
+    "subject": "Toán",
+    "category": "Hình học",
+    "subcategory": "Định lý Pythagore",
+    "points": 0.25,
+    "question": "Cho tam giác vuông $ABC$ vuông tại $A$ như hình vẽ dưới đây, biết $AB = 3\\text{ cm}$ và $AC = 4\\text{ cm}$.\n\n```svg\n<svg viewBox=\"0 0 240 150\" width=\"240\" height=\"150\" xmlns=\"http://www.w3.org/2000/svg\">\n  <polygon points=\"40,120 40,30 180,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  <polyline points=\"40,106 54,106 54,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" />\n  <text x=\"24\" y=\"128\" fill=\"currentColor\" font-size=\"14\">A</text>\n  <text x=\"24\" y=\"28\" fill=\"currentColor\" font-size=\"14\">B</text>\n  <text x=\"186\" y=\"128\" fill=\"currentColor\" font-size=\"14\">C</text>\n  <text x=\"8\" y=\"80\" fill=\"currentColor\" font-size=\"12\">3</text>\n  <text x=\"105\" y=\"138\" fill=\"currentColor\" font-size=\"12\">4</text>\n</svg>\n```\n\nĐộ dài cạnh huyền $BC$ bằng bao nhiêu?",
+    "options": ["$5\\text{ cm}$", "$6\\text{ cm}$", "$7\\text{ cm}$", "$\\sqrt{7}\\text{ cm}$"],
+    "correctAnswer": "$5\\text{ cm}$",
+    "explanation": "Theo định lý Pythagore trong tam giác vuông tại $A$: $$BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = \\sqrt{25} = 5\\text{ cm}.$$"
+  },
+  {
+    "type": "mcq",
+    "subject": "Toán",
+    "category": "Thuật toán & Logic",
+    "subcategory": "Sơ đồ khối",
+    "points": 0.25,
+    "question": "Quan sát sơ đồ khối sau với đầu vào $n = 6$:\n\n```mermaid\nflowchart LR\n  A[\"Nhập n\"] --> B{\"n chia hết cho 2?\"}\n  B -- \"Đúng\" --> C[\"k = n / 2\"]\n  B -- \"Sai\" --> D[\"k = 3n + 1\"]\n  C --> E[\"Xuất k\"]\n  D --> E\n```\n\nGiá trị đầu ra $k$ bằng bao nhiêu?",
+    "options": ["$3$", "$12$", "$19$", "$6$"],
+    "correctAnswer": "$3$",
+    "explanation": "Vì $n = 6$ chia hết cho $2$, nhánh \"Đúng\" được thực hiện: $k = 6 / 2 = 3$."
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "type": "mcq",
+    "subject": "Hóa học",
+    "category": "Hóa vô cơ",
+    "subcategory": "Phản ứng kim loại với axit",
+    "points": 0.25,
+    "question": "Cho phương trình hóa học chưa cân bằng:\n\n$$\\ce{Al + HCl -> AlCl3 + H2 ^}$$\n\nTổng hệ số nguyên tối giản của các chất tham gia phản ứng là bao nhiêu?",
+    "options": ["$4$", "$6$", "$8$", "$10$"],
+    "correctAnswer": "$8$",
+    "explanation": "Phương trình đã cân bằng là $\\ce{2Al + 6HCl -> 2AlCl3 + 3H2 ^}$. Tổng hệ số chất tham gia: $2 + 6 = 8$."
+  },
+  {
+    "type": "true_false",
+    "subject": "Hóa học",
+    "category": "Hóa vô cơ",
+    "subcategory": "Dung dịch & pH",
+    "points": 1,
+    "question": "Cho bảng giá trị $\\text{pH}$ đo ở $25^\\circ\\text{C}$ của một số dung dịch loãng:\n\n| Dung dịch | Công thức | $\\text{pH}$ |\n| :--- | :---: | :---: |\n| Dung dịch X | $\\ce{HCl}$ | $1.0$ |\n| Dung dịch Y | $\\ce{NaCl}$ | $7.0$ |\n| Dung dịch Z | $\\ce{NaOH}$ | $13.0$ |\n\nXét tính đúng sai của các phát biểu sau:",
+    "statements": [
+      {
+        "text": "Dung dịch X có môi trường axit và làm quỳ tím chuyển sang màu đỏ.",
+        "correct": true,
+        "explanation": "$\\text{pH} = 1.0 < 7$ là môi trường axit mạnh."
+      },
+      {
+        "text": "Dung dịch Y có môi trường trung tính.",
+        "correct": true,
+        "explanation": "$\\ce{NaCl}$ là muối của axit mạnh và bazơ mạnh nên $\\text{pH} = 7.0$."
+      },
+      {
+        "text": "Dung dịch Z làm phenolphtalein không đổi màu.",
+        "correct": false,
+        "explanation": "$\\ce{NaOH}$ có $\\text{pH} = 13.0 > 7$ nên làm phenolphtalein chuyển màu hồng."
+      },
+      {
+        "text": "Trộn thể tích bằng nhau của X ($0.1\\text{ M}$) và Z ($0.1\\text{ M}$) xảy ra phản ứng trung hòa: $\\ce{HCl + NaOH -> NaCl + H2O}$.",
+        "correct": true,
+        "explanation": "Số mol $\\ce{H+}$ bằng số mol $\\ce{OH-}$ nên trung hòa vừa đủ tạo $\\ce{NaCl}$ và $\\ce{H2O}$."
+      }
+    ],
+    "explanation": "Ở $25^\\circ\\text{C}$: $\\text{pH} < 7$ là axit, $\\text{pH} = 7$ là trung tính, $\\text{pH} > 7$ là bazơ."
+  }
+]

@@ -1,0 +1,128 @@
+{
+  "version": 2,
+  "token": "sample-multi-subject",
+  "title": "Đề mẫu tổng hợp — Toán, Hóa học & Tiếng Anh (V2)",
+  "subject": "Tổng hợp",
+  "description": "Đề mẫu minh họa đầy đủ trắc nghiệm 1 đáp án, chọn nhiều đáp án, Đúng/Sai (thang điểm Bộ GD&ĐT 2025), LaTeX, phương trình hóa học mhchem, bảng GFM, hình vẽ SVG và sơ đồ Mermaid.",
+  "createdAt": "2026-12-19T01:30:00.000Z",
+  "settings": {
+    "timeLimitMinutes": 15,
+    "shuffleQuestions": false,
+    "shuffleOptions": false,
+    "showExplanations": true,
+    "allowRetake": true,
+    "requireStudentName": true
+  },
+  "questions": [
+    {
+      "type": "mcq",
+      "subject": "Toán",
+      "category": "Hàm số",
+      "subcategory": "Bảng biến thiên & Cực trị",
+      "points": 0.25,
+      "question": "Cho hàm số $y = f(x)$ có bảng biến thiên như sau:\n\n| $x$ | $-\\infty$ | $-1$ | $1$ | $+\\infty$ |\n| :--- | :---: | :---: | :---: | :---: |\n| $y'$ | $+$ | $0$ | $-$ | $0$ | $+$ |\n| $y$ | $-\\infty \\nearrow$ | $4$ | $\\searrow 0$ | $\\nearrow +\\infty$ |\n\nGiá trị cực đại của hàm số đã cho bằng bao nhiêu?",
+      "options": ["$-1$", "$0$", "$1$", "$4$"],
+      "correctAnswer": "$4$",
+      "explanation": "Từ bảng biến thiên, $y'$ đổi dấu từ dương sang âm khi đi qua $x = -1$, nên giá trị cực đại là $y_{\\text{CĐ}} = 4$."
+    },
+    {
+      "type": "true_false",
+      "subject": "Toán",
+      "category": "Hàm số",
+      "subcategory": "Khảo sát hàm bậc hai",
+      "points": 1,
+      "question": "Cho hàm số $f(x) = x^2 - 4x + 3$. Xét tính đúng sai của các mệnh đề sau:",
+      "statements": [
+        {
+          "id": "a",
+          "text": "Đạo hàm của hàm số là $f'(x) = 2x - 4$.",
+          "correct": true,
+          "explanation": "$(x^2 - 4x + 3)' = 2x - 4$."
+        },
+        {
+          "id": "b",
+          "text": "Hàm số đồng biến trên khoảng $(-\\infty; 2)$.",
+          "correct": false,
+          "explanation": "Với $x < 2$ thì $f'(x) < 0$ nên hàm số nghịch biến."
+        },
+        {
+          "id": "c",
+          "text": "Giá trị nhỏ nhất của $f(x)$ trên $\\mathbb{R}$ bằng $-1$.",
+          "correct": true,
+          "explanation": "$f(x) = (x - 2)^2 - 1 \\ge -1$."
+        },
+        {
+          "id": "d",
+          "text": "Phương trình $f(x) = 0$ có hai nghiệm $x = -1$ và $x = -3$.",
+          "correct": false,
+          "explanation": "Hai nghiệm đúng là $x = 1$ và $x = 3$."
+        }
+      ],
+      "explanation": "Parabol $f(x) = (x - 2)^2 - 1$ có đỉnh $I(2; -1)$ và cắt trục hoành tại $x = 1, x = 3$."
+    },
+    {
+      "type": "multi_select",
+      "subject": "Toán",
+      "category": "Số học",
+      "subcategory": "Số nguyên tố",
+      "points": 0.5,
+      "question": "Chọn **tất cả** các giá trị là số nguyên tố trong các phương án dưới đây:",
+      "options": ["$2$", "$9$", "$13$", "$21$", "$29$"],
+      "correctAnswers": ["$2$", "$13$", "$29$"],
+      "explanation": "$2, 13, 29$ là số nguyên tố; $9 = 3^2$ và $21 = 3 \\times 7$ là hợp số."
+    },
+    {
+      "type": "mcq",
+      "subject": "Toán",
+      "category": "Hình học",
+      "subcategory": "Định lý Pythagore",
+      "points": 0.25,
+      "question": "Cho tam giác vuông $ABC$ vuông tại $A$ với $AB = 3\\text{ cm}$, $AC = 4\\text{ cm}$:\n\n```svg\n<svg viewBox=\"0 0 240 150\" width=\"240\" height=\"150\" xmlns=\"http://www.w3.org/2000/svg\">\n  <polygon points=\"40,120 40,30 180,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\n  <polyline points=\"40,106 54,106 54,120\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" />\n  <text x=\"24\" y=\"128\" fill=\"currentColor\" font-size=\"14\">A</text>\n  <text x=\"24\" y=\"28\" fill=\"currentColor\" font-size=\"14\">B</text>\n  <text x=\"186\" y=\"128\" fill=\"currentColor\" font-size=\"14\">C</text>\n  <text x=\"8\" y=\"80\" fill=\"currentColor\" font-size=\"12\">3</text>\n  <text x=\"105\" y=\"138\" fill=\"currentColor\" font-size=\"12\">4</text>\n</svg>\n```\n\nĐộ dài cạnh huyền $BC$ bằng bao nhiêu?",
+      "options": ["$5\\text{ cm}$", "$6\\text{ cm}$", "$7\\text{ cm}$", "$\\sqrt{7}\\text{ cm}$"],
+      "correctAnswer": "$5\\text{ cm}$",
+      "explanation": "$$BC = \\sqrt{3^2 + 4^2} = 5\\text{ cm}.$$"
+    },
+    {
+      "type": "mcq",
+      "subject": "Toán",
+      "category": "Thuật toán & Logic",
+      "subcategory": "Sơ đồ khối",
+      "points": 0.25,
+      "question": "Quan sát sơ đồ khối sau với đầu vào $n = 6$:\n\n```mermaid\nflowchart LR\n  A[\"Nhập n\"] --> B{\"n chia hết cho 2?\"}\n  B -- \"Đúng\" --> C[\"k = n / 2\"]\n  B -- \"Sai\" --> D[\"k = 3n + 1\"]\n  C --> E[\"Xuất k\"]\n  D --> E\n```\n\nGiá trị đầu ra $k$ bằng bao nhiêu?",
+      "options": ["$3$", "$12$", "$19$", "$6$"],
+      "correctAnswer": "$3$",
+      "explanation": "Vì $n = 6$ chia hết cho $2$, nhánh \"Đúng\" cho $k = 6 / 2 = 3$."
+    },
+    {
+      "type": "true_false",
+      "subject": "Hóa học",
+      "category": "Hóa vô cơ",
+      "subcategory": "Dung dịch & pH",
+      "points": 1,
+      "question": "Cho các dung dịch ở $25^\\circ\\text{C}$: X ($\\ce{HCl}$, $\\text{pH} = 1.0$), Y ($\\ce{NaCl}$, $\\text{pH} = 7.0$), Z ($\\ce{NaOH}$, $\\text{pH} = 13.0$). Xét các phát biểu sau:",
+      "statements": [
+        {
+          "id": "a",
+          "text": "Dung dịch X làm quỳ tím hóa đỏ.",
+          "correct": true
+        },
+        {
+          "id": "b",
+          "text": "Dung dịch Y có môi trường trung tính.",
+          "correct": true
+        },
+        {
+          "id": "c",
+          "text": "Dung dịch Z không làm đổi màu phenolphtalein.",
+          "correct": false
+        },
+        {
+          "id": "d",
+          "text": "Phản ứng giữa X và Z là $\\ce{HCl + NaOH -> NaCl + H2O}$.",
+          "correct": true
+        }
+      ],
+      "explanation": "X là axit mạnh, Y trung tính, Z là bazơ mạnh (làm hồng phenolphtalein)."
+    }
+  ]
+}
