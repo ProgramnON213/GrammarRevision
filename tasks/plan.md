@@ -1,59 +1,62 @@
-# Implementation Plan: `teacher-builder` — V1
+# Implementation Plan: `test-package-v2` (Multi-Type & Multi-Subject Question Contract)
 
-Source spec: `spec/SPEC-teacher-builder.md`
+Source spec: `spec/SPEC-test-package-v2.md` (delta on `spec/SPEC-test-package.md`)
 
 ## Overview
 
-Build the dev-only (`import.meta.env.DEV`) Teacher Test Builder at `#/teacher` so teachers can filter/select/sample questions from `exercise/*.json`, configure test rules, generate unguessable tokens and shareable `#/t/<token>` links, save `<token>.json` directly into `workspace/public/tests/` via a tiny dev-only Vite middleware for instant preview, and guarantee zero leakage into production builds (`workspace/dist/`).
+Evolve the `Question` and `TestDefinition` contracts, pure validation/normalization utilities, and Vitest bank/fixture tests to support `mcq`, `multi_select`, and Vietnamese `"Đúng Sai"` (`true_false`) questions, optional `subject` and `points` metadata, `version: 1 | 2` test packages, and nested `exercise/<subject>/*.json` banks — while keeping all 14 existing English banks and `sample-past-simple.json` 100% backward-compatible and keeping the workspace compilable and green before `exam-runner-v2` and `teacher-builder-v2` land.
 
 ## Architecture Decisions
 
-- **Strict production tree-shaking:** Gate the lazy `TeacherBuilder` import in `App.tsx` and the header shortcut in `AppShell.tsx` behind `import.meta.env.DEV`. Vite replaces `import.meta.env.DEV` with `false` during `npm run build`, eliminating `TeacherBuilder`, `teacherBank.ts`, and every `exercise/*.json` asset from `workspace/dist/`.
-- **Single schema source of truth:** `teacherBuilder.ts` validates every assembled `TestDefinition` through `parseTestDefinition()` from `testPackage.ts` rather than duplicating validation rules.
-- **Dev-only direct save (`POST /__dev/save-test`):** Implement a minimal `configureServer` Vite plugin in `workspace/vite.config.ts` (runs ONLY in `vite` dev server, never in production or preview). Validate token format (`/^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/`), verify resolved path stays strictly inside `workspace/public/tests/`, check payload JSON + token parity, and write `<token>.json` cleanly for instant `#/t/<token>` preview.
-- **Keep V1 simple:** Create new tests from `exercise/*.json` only; no drag-and-drop imports, inline question editing, or loading existing published tests.
+- **Normalized discriminated union at runtime:** `parseQuestionsText()` / `parseQuestionsValue()` accept V1 raw JSON omitting `"type"` and normalize it to `type: "mcq"`, auto-assign missing `true_false` statement IDs (`"a"`, `"b"`, `"c"`, `"d"`...), and optionally inherit `defaultSubject` so downstream UI/grading code operates on a clean, strict `McqQuestion | MultiSelectQuestion | TrueFalseQuestion` union.
+- **Zero-break V1 deterministic IDs:** `buildQuestionId()` preserves the exact V1 hash key (`category|subcategory|question`) for `type === "mcq"`, and prefixes `${q.type}|` for `multi_select` and `true_false` so different question types sharing the same stem never collide.
+- **Unique options enforced on both `mcq` and `multi_select`:** Rejects duplicate entries in `options` (`new Set(options).size !== options.length`) to prevent ambiguous answer selection and catch copy-paste errors in banks.
+- **Transitional type-guard bridge:** Add minimal `q.type === "mcq"` guards in existing V1 `exam-runner` and `teacher-builder` call sites so `tsc`, Vitest, ESLint, and Vite builds stay 100% green between `test-package-v2` and the V2 UI modules.
+- **Single validation source of truth:** `workspace/dev/saveTestMiddleware.ts` already delegates directly to `parseTestDefinition()`, so V2 validation extends automatically to local dev saves without code duplication.
 
 ## Dependency Graph
 
 ```text
-test-package (implemented)
-  ├── Task 1: teacherBuilder.ts + teacherBuilder.test.ts (pure TDD utilities)
-  └── Task 2: teacherBank.ts (dev-only glob) + vite.config.ts (dev-only POST /__dev/save-test)
-                │
-                ▼
-      Task 3: components/teacher/TestMetadataForm.tsx + QuestionPicker.tsx
-                │
-                ▼
-      Task 4: pages/TeacherBuilder.tsx + App.tsx (DEV-only route) + AppShell.tsx (DEV-only link)
+Task 1: types/grammar.ts + types/test.ts + utils/questionValidation.ts + questionValidation.test.ts
+    │
+    ├──► Task 2: utils/testPackage.ts + utils/testPackage.test.ts
+    │
+    └──► Task 3: Transitional q.type === "mcq" guards in V1 call sites & V1 test fixtures
+              │
+              ▼
+         Task 4: Move exercise/*.json -> exercise/english/*.json
+                 + add math/chemistry banks & sample-multi-subject.json
+                 + recursive questionBanks.test.ts
 ```
 
 ## Task List
 
 See `tasks/todo.md` for full acceptance criteria, verification commands, and file scopes.
 
-### Phase 1: Pure Builder Utilities & Dev-Only Save Middleware
-- [x] Task 1: Implement pure token generation, random sampling, validation, and serialization (`teacherBuilder.ts`)
-- [x] Task 2: Add dev-only question bank loader (`teacherBank.ts`) and dev-only save endpoint (`vite.config.ts`)
+### Phase 1: Core Schema, Normalization & Package Loader
+- [x] Task 1: Define multi-type `Question` / `TestDefinition` types and implement TDD validation/normalization (`grammar.ts`, `test.ts`, `questionValidation.ts`, `questionValidation.test.ts`)
+- [x] Task 2: Update `testPackage.ts` for `version: 1 | 2` and `subject`, and expand `testPackage.test.ts`
+- [x] Task 3: Add minimal transitional `q.type === "mcq"` type guards in V1 call sites & typed test fixtures so compilation stays green
 
-### Checkpoint: Builder Core Ready
-- [x] `npm run test` passes (including `teacherBuilder.test.ts`) and `npm run check` succeeds
+### Checkpoint: Schema, Loader & Compilation Green
+- [x] `npm run test`, `npm run check`, and `npm run lint` pass with all V1 & V2 unit tests green
 
-### Phase 2: Teacher Builder UI & Dev-Only Wiring
-- [x] Task 3: Build `TestMetadataForm` and `QuestionPicker` components
-- [x] Task 4: Build `TeacherBuilder` page (Save + Instant Preview, Download, Copy Link) and wire DEV-only route/header link
+### Phase 2: Multi-Subject Question Banks & V2 Published Fixture
+- [x] Task 4: Move existing English banks to `exercise/english/`, add Math & Chemistry sample banks + `sample-multi-subject.json`, and upgrade `questionBanks.test.ts`
 
-### Checkpoint: Module Complete & Bundle Isolation Verified
-- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` all pass
-- [x] Production bundle check proves `workspace/dist/assets/*.js` has zero `TeacherBuilder`, `teacherBank`, or `exercise/*.json` strings
-- [x] Live dev browser verification (`npm run dev`) confirms `#/teacher` compose → Save to `public/tests/` → instant Preview `#/t/<token>` works end-to-end (cleaning up temporary test file afterward)
+### Checkpoint: `test-package-v2` Complete
+- [x] All acceptance criteria in `spec/SPEC-test-package-v2.md` satisfied
+- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` pass from `workspace/`
+- [x] Bundle isolation check confirms zero `exercise/` or `TeacherBuilder` leakage in `workspace/dist/assets/*.js`
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
-|------|--------|------------|
-| Production build accidentally bundles `TeacherBuilder` or `exercise/*.json` | High (violates core isolation invariant) | Keep `import.meta.glob` strictly inside `teacherBank.ts` (imported only by `TeacherBuilder.tsx`), guard `App.tsx` lazy import behind `import.meta.env.DEV`, and scan `workspace/dist/assets/*.js` after `npm run build` |
-| Path traversal or arbitrary writes via `POST /__dev/save-test` | High (local filesystem safety) | Enforce strict token regex (`^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$`), `path.resolve` prefix check inside `workspace/public/tests`, `1MB` body limit, and `configureServer`-only registration |
-| Vite dev server `fs.allow` or `public/tests/` reload race after saving | Low (preview 404 right after save) | Write file synchronously/awaited before returning `200 OK` from `/__dev/save-test`, and `loadTestByToken` already fetches with `{ cache: "no-cache" }` |
+|---|---|---|
+| One of the 14 existing English JSON banks contains duplicate `options` | Medium (blocks move/validation without review) | Run `questionBanks.test.ts` immediately after enabling unique-options check; if any legacy file has a duplicate option, pause and surface it to the user before editing legacy JSON |
+| Moving `exercise/*.json` into `exercise/english/*.json` breaks `teacherBank.ts` or tests | Low | `teacherBank.ts` already uses `import.meta.glob("../../../exercise/**/*.json")`; update `questionBanks.test.ts` to walk `exercise/` recursively |
+| Changing `Question` to a discriminated union breaks V1 `exam-runner` / `teacher-builder` TypeScript build | High (breaks intermediate build) | Dedicated Task 3 adds minimal `q.type === "mcq"` type guards in the 5 V1 source files and updates typed `Question` test fixtures |
+| V1 MCQ `QuestionId` changes unexpectedly | High (breaks compatibility with existing tests/drafts) | Keep exact V1 hash formula for `type === "mcq"` and assert identical IDs in `questionValidation.test.ts` |
 
 ## Open Questions
 

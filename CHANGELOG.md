@@ -1,6 +1,17 @@
 # Changelog
 
-All notable user-facing changes to the Azota-Style Grammar Test Platform are documented here.
+All notable user-facing changes to the Azota-Style Test Platform are documented here.
+
+## [Unreleased]
+
+### Added
+- **Rich academic content renderer (`rich-content`):** Added XSS-safe `<RichContent />` and `<MermaidDiagram />` components supporting Markdown, responsive GFM tables, KaTeX LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`), `mhchem` chemistry equations (`\ce{...}`, `\pu{...}`), static images, sanitized inline SVG, and strictly lazy-loaded Mermaid diagrams with Light/Dark theme and print styling.
+- **Multi-type & multi-subject question contract (`test-package-v2`):** Extended the `Question` schema into a backward-compatible discriminated union supporting single-choice (`mcq`), multi-select (`multi_select`), and Vietnamese `"Đúng Sai"` (`true_false` with auto-assigned `a/b/c/d` statement IDs), optional `subject` and per-question `points`, `TestDefinition` `version: 1 | 2`, and recursive `exercise/<subject>/*.json` validation.
+- **Multi-subject sample banks & V2 test fixture:** Added sample Vietnamese Math (`exercise/math/ham-so-va-hinh-hoc.json`) and Chemistry (`exercise/chemistry/hoa-hoc-co-ban.json`) banks plus `workspace/public/tests/sample-multi-subject.json`.
+- **Architecture Decision Records (`ADR-005`–`ADR-006`):** Documented the rich-content rendering/sanitization pipeline (and lazy Mermaid + `jsdom` choice) and the backward-compatible multi-type question union.
+
+### Changed
+- Organized existing English grammar banks under `exercise/english/*.json` (contents unchanged; flat `exercise/*.json` remains supported) and enforced unique `options` on both `mcq` and `multi_select`.
 
 ## [1.0.0] - 2026-12-18
 

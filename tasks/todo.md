@@ -1,116 +1,119 @@
-# Task Checklist: `teacher-builder` — V1
+# Task Checklist: `test-package-v2` (Multi-Type & Multi-Subject Question Contract)
 
-Source plan: `tasks/plan.md` | Source spec: `spec/SPEC-teacher-builder.md`
+Source plan: `tasks/plan.md` | Source spec: `spec/SPEC-test-package-v2.md`
 
 ---
 
-## Task 1: Implement pure builder utilities (`teacherBuilder.ts` + `teacherBuilder.test.ts`)
+## Task 1: Define multi-type types and implement validation/normalization (TDD)
 
-**Description:** Using TDD, implement pure helpers to generate unguessable URL-safe tokens, randomly sample unique questions from a filtered pool, assemble & validate a `TestDefinition` through `parseTestDefinition`, and serialize pretty-printed JSON.
+**Description:** Update `workspace/src/types/grammar.ts` (discriminated union `McqQuestion | MultiSelectQuestion | TrueFalseQuestion`, `TrueFalseStatement`, `subject`, `points`) and `workspace/src/types/test.ts` (`TestVersion = 1 | 2`, `subject`). Using TDD, update `workspace/src/utils/questionValidation.ts` and `workspace/src/utils/questionValidation.test.ts` to validate and normalize all 3 question types, enforce unique `options` on both `mcq` and `multi_select`, auto-assign `a/b/c/d` statement IDs when omitted, preserve V1 MCQ `QuestionId`s, and add `getQuestionPoints()` and `inferSubjectFromPath()`.
 
 **Acceptance criteria:**
-- [x] `workspace/src/utils/teacherBuilder.ts` exports `TeacherDraftInput`, `generateTestToken`, `pickRandomQuestions`, `buildValidatedTestDefinition`, and `serializeTestDefinition`.
-- [x] `generateTestToken` always produces a token passing `isValidTestToken()` (with or without title/prefix, stripping diacritics/punctuation safely, capping length <= 64).
-- [x] `pickRandomQuestions` excludes already-selected IDs, never duplicates items, handles `count <= 0` or `count > available`, and is deterministic with an injectable RNG.
-- [x] `buildValidatedTestDefinition` delegates validation to `parseTestDefinition()` and `serializeTestDefinition` round-trips cleanly.
-- [x] `workspace/src/utils/teacherBuilder.test.ts` covers all functions and edge cases.
+- [x] `grammar.ts` exports `QuestionType`, `QuestionBase`, `McqQuestion`, `MultiSelectQuestion`, `TrueFalseStatement`, `TrueFalseQuestion`, and `Question`.
+- [x] `test.ts` exports `TestVersion = 1 | 2` and adds optional `subject?: string` on `TestDefinition` and `subject: string` on `LoadedTest`.
+- [x] `questionValidation.ts` exports `DEFAULT_QUESTION_POINTS`, `MAX_QUESTION_POINTS`, `getQuestionPoints`, `inferSubjectFromPath`, `normalizeQuestion`, `validateQuestion`, `buildQuestionId`, `parseQuestionsText`, and `parseQuestionsValue` matching `spec/SPEC-test-package-v2.md`.
+- [x] Omitted `type` normalizes to `"mcq"` with exact V1 `QuestionId`; `multi_select` and `true_false` prefix `type|` in `buildQuestionId()`; duplicate `options` are rejected for both `mcq` and `multi_select`.
+- [x] `questionValidation.test.ts` covers all valid and invalid cases for `mcq`, `multi_select`, `true_false`, `points`, `subject`, `inferSubjectFromPath`, and ID stability.
 
 **Verification:**
-- [x] Tests pass: `npm run test -- teacherBuilder` (from `workspace/`)
-- [x] Type check passes: `npm run check` (from `workspace/`)
+- [x] Focused tests pass: `npm run test -- questionValidation` (from `workspace/`)
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `workspace/src/utils/teacherBuilder.ts`
-- `workspace/src/utils/teacherBuilder.test.ts`
+- `workspace/src/types/grammar.ts`
+- `workspace/src/types/test.ts`
+- `workspace/src/utils/questionValidation.ts`
+- `workspace/src/utils/questionValidation.test.ts`
 
-**Estimated scope:** Small (2 files)
+**Estimated scope:** Medium (4 files)
 
 ---
 
-## Task 2: Add dev-only bank loader (`teacherBank.ts`) and dev-only save middleware (`vite.config.ts`)
+## Task 2: Update `testPackage.ts` for `version: 1 | 2` and `subject`, and expand tests
 
-**Description:** Create `teacherBank.ts` to eagerly load `../../../exercise/**/*.json` in dev mode via `parseQuestionsValue`, and add a small `configureServer`-only Vite plugin in `workspace/vite.config.ts` exposing `POST /__dev/save-test` to safely write validated `<token>.json` files into `workspace/public/tests/`.
+**Description:** Using TDD, update `parseTestDefinition()` in `workspace/src/utils/testPackage.ts` to accept `version: 1 | 2`, validate optional `subject` (`<= 80` chars, normalized to `""` on `LoadedTest`), and propagate `defaultSubject` into `parseQuestionsValue()`. Expand `workspace/src/utils/testPackage.test.ts` with V2 multi-type and `subject` test cases while preserving all V1 test coverage.
 
 **Acceptance criteria:**
-- [x] `workspace/src/utils/teacherBank.ts` loads `exercise/**/*.json`, deduplicates by `QuestionId`, and returns `{ questions, issues, sources }`.
-- [x] `workspace/vite.config.ts` registers `POST /__dev/save-test` inside `configureServer` (dev-only), validating token regex, path confinement inside `workspace/public/tests/`, JSON syntax, token parity, and `1MB` max body size before writing `<token>.json`.
-- [x] `workspace/src/utils/questionBanks.test.ts` stays green and `teacherBank.ts` is not imported by any production module.
+- [x] `parseTestDefinition()` accepts `version: 1` and `version: 2`, rejects any other version, validates optional `subject`, and parses mixed `mcq` + `multi_select` + `true_false` tests.
+- [x] `testPackage.test.ts` verifies V1 compatibility, V2 multi-type parsing, `subject` validation/normalization, invalid `version: 3`, and duplicate question ID rejection across mixed types.
 
 **Verification:**
-- [x] Tests pass: `npm run test` (from `workspace/`)
-- [x] Type check passes: `npm run check` (from `workspace/`)
-- [x] Lint passes: `npm run lint` (from `workspace/`)
+- [x] Focused tests pass: `npm run test -- testPackage` (from `workspace/`)
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
-- `workspace/src/utils/teacherBank.ts`
-- `workspace/vite.config.ts`
+- `workspace/src/utils/testPackage.ts`
+- `workspace/src/utils/testPackage.test.ts`
 
 **Estimated scope:** Small (2 files)
 
 ---
 
-## Checkpoint: Builder Core Ready (After Tasks 1–2)
-- [x] `npm run test` passes (`teacherBuilder.test.ts` + all existing suites)
+## Task 3: Add minimal transitional `q.type === "mcq"` guards to V1 call sites & test fixtures
+
+**Description:** Add minimal, non-breaking `q.type === "mcq"` type guards in the 5 existing V1 files that directly access `question.options` or `question.correctAnswer` (`examSession.ts`, `useExamStore.ts`, `TestRunner.tsx`, `ExamScorecard.tsx`, `QuestionPicker.tsx`) and add explicit `type: "mcq"` to typed `Question` literals in V1 unit test files so `tsc -b --noEmit`, `eslint .`, and all existing tests stay 100% green until `exam-runner-v2` and `teacher-builder-v2` land.
+
+**Acceptance criteria:**
+- [x] V1 source files compile cleanly under `"strict": true` with zero behavior change for existing MCQ tests.
+- [x] All existing unit test suites (`examSession`, `examStorage`, `useExamStore`, `teacherBuilder`, `saveTestMiddleware`, `testPackage`, `questionValidation`, `richContent`, `MermaidDiagram`, `RichContent`) pass.
+
+**Verification:**
+- [x] Full test suite passes: `npm run test` (from `workspace/`)
+- [x] Type check passes: `npm run check` (from `workspace/`)
+- [x] Lint passes: `npm run lint` (from `workspace/`)
+
+**Dependencies:** Task 1, Task 2
+
+**Files likely touched:**
+- `workspace/src/utils/examSession.ts`
+- `workspace/src/stores/useExamStore.ts`
+- `workspace/src/pages/TestRunner.tsx`
+- `workspace/src/components/exam/ExamScorecard.tsx`
+- `workspace/src/components/teacher/QuestionPicker.tsx`
+- (and explicit `type: "mcq"` in V1 typed test fixtures: `examSession.test.ts`, `examStorage.test.ts`, `useExamStore.test.ts`, `teacherBuilder.test.ts`)
+
+**Estimated scope:** Medium (5 source files + 4 test fixtures)
+
+---
+
+## Checkpoint: Schema, Loader & Compilation Green (After Tasks 1–3)
+- [x] `npm run test` passes across all suites
 - [x] `npm run check` and `npm run lint` pass with zero errors
 
 ---
 
-## Task 3: Build `TestMetadataForm` and `QuestionPicker` components
+## Task 4: Reorganize `exercise/english/`, add multi-subject banks & V2 sample test, and upgrade `questionBanks.test.ts`
 
-**Description:** Create the two focused teacher composer UI components: `TestMetadataForm` (title, description, token editor + regenerate button, persisted student base URL, and `TestSettings` controls) and `QuestionPicker` (category/subcategory/search filters, "Add N random" / "Add all filtered" / "Clear", individual toggle list with teacher answer preview, and selected-question reorder/remove panel).
+**Description:** Move all 14 existing English grammar JSON files from `exercise/*.json` into `exercise/english/*.json` (without modifying their contents), create `exercise/math/ham-so-va-hinh-hoc.json` and `exercise/chemistry/hoa-hoc-co-ban.json` covering `mcq`, `multi_select`, `true_false` (4 statements), LaTeX, `mhchem`, GFM tables, inline SVG, and Mermaid, create `workspace/public/tests/sample-multi-subject.json` (`version: 2`), and update `workspace/src/utils/questionBanks.test.ts` to recursively discover `exercise/**/*.json` and check `richContent.ts` + `mermaidRenderer.ts` for bundle isolation.
 
 **Acceptance criteria:**
-- [x] `workspace/src/components/teacher/TestMetadataForm.tsx` renders accessible controls for all metadata and `TestSettings` fields with live token validation feedback.
-- [x] `workspace/src/components/teacher/QuestionPicker.tsx` filters `exercise/` questions by category, subcategory, and search text, supports manual toggling + "Add N random" + "Add all filtered", and lets the teacher reorder or remove selected questions.
+- [x] All 14 existing English JSON files reside under `exercise/english/*.json` with unchanged contents and validate cleanly with zero issues (including unique `options`).
+- [x] `exercise/math/ham-so-va-hinh-hoc.json`, `exercise/chemistry/hoa-hoc-co-ban.json`, and `workspace/public/tests/sample-multi-subject.json` exist and validate cleanly through `questionBanks.test.ts`.
+- [x] `workspace/public/tests/sample-past-simple.json` remains untouched and passes validation.
+- [x] `questionBanks.test.ts` validates recursive `exercise/**/*.json`, all `workspace/public/tests/*.json`, and confirms `richContent.ts` + `mermaidRenderer.ts` do not reference `import.meta.glob` or `exercise/`.
 
 **Verification:**
+- [x] Full test suite passes: `npm run test` (from `workspace/`)
 - [x] Type check passes: `npm run check` (from `workspace/`)
 - [x] Lint passes: `npm run lint` (from `workspace/`)
+- [x] Build & zero-leak check passes: `npm run build` + `workspace/dist/assets/*.js` scan
 
-**Dependencies:** Task 1
+**Dependencies:** Task 3
 
 **Files likely touched:**
-- `workspace/src/components/teacher/TestMetadataForm.tsx`
-- `workspace/src/components/teacher/QuestionPicker.tsx`
+- `exercise/english/*.json` (moved from `exercise/*.json`)
+- `exercise/math/ham-so-va-hinh-hoc.json`
+- `exercise/chemistry/hoa-hoc-co-ban.json`
+- `workspace/public/tests/sample-multi-subject.json`
+- `workspace/src/utils/questionBanks.test.ts`
 
-**Estimated scope:** Small (2 files)
+**Estimated scope:** Medium (5 logical file groups)
 
 ---
 
-## Task 4: Build `TeacherBuilder` page and wire DEV-only route & header shortcut
-
-**Description:** Implement `TeacherBuilder.tsx` combining `TestMetadataForm`, `QuestionPicker`, live schema validation, one-click **Save to `public/tests/`** + **Instant Preview (`#/t/<token>`)**, **Download `<token>.json`**, and **Copy student link**; register `#/teacher` lazily behind `import.meta.env.DEV` in `App.tsx` and add a dev-only header link in `AppShell.tsx`.
-
-**Acceptance criteria:**
-- [x] `workspace/src/pages/TeacherBuilder.tsx` loads `exercise/*.json` via `teacherBank.ts`, validates drafts via `buildValidatedTestDefinition()`, supports `POST /__dev/save-test` with instant `#/t/<token>` preview link, fallback `<token>.json` download, and copyable share URL.
-- [x] `workspace/src/App.tsx` registers `/teacher` strictly behind `import.meta.env.DEV` + `React.lazy`.
-- [x] `workspace/src/components/AppShell.tsx` shows the `Teacher Builder` shortcut ONLY when `import.meta.env.DEV` is true.
-- [x] `npm run build` emits **zero** `TeacherBuilder` chunk, **zero** `exercise/*.json` strings, and **zero** `"Teacher Builder"` text in `workspace/dist/assets/*.js`.
-
-**Verification:**
-- [x] Tests pass: `npm run test` (from `workspace/`)
-- [x] Type check passes: `npm run check` (from `workspace/`)
-- [x] Lint passes: `npm run lint` (from `workspace/`)
-- [x] Build & zero-leak check pass: `npm run build` + string scan on `workspace/dist/assets/*.js`
-- [x] Live dev browser check (`npm run dev`): `#/teacher` → pick questions → Save → click Instant Preview → `#/t/<token>` loads cleanly (and clean up temporary saved test file afterward)
-
-**Dependencies:** Task 2, Task 3
-
-**Files likely touched:**
-- `workspace/src/pages/TeacherBuilder.tsx`
-- `workspace/src/App.tsx`
-- `workspace/src/components/AppShell.tsx`
-
-**Estimated scope:** Small (3 files)
-
----
-
-## Checkpoint: `teacher-builder` Complete
-- [x] All acceptance criteria in `spec/SPEC-teacher-builder.md` satisfied
+## Checkpoint: `test-package-v2` Complete
+- [x] All acceptance criteria in `spec/SPEC-test-package-v2.md` satisfied
 - [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` all pass from `workspace/`
-- [x] Zero `TeacherBuilder` / `exercise/*.json` leakage in `workspace/dist/assets/*.js`
-- [x] Live dev browser verification confirms `#/teacher` → Save → Instant Preview `#/t/<token>` works end-to-end
+- [x] Zero `exercise/` or `TeacherBuilder` leakage in `workspace/dist/assets/*.js`
