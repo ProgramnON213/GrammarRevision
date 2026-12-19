@@ -28,6 +28,12 @@ type QuestionPickerProps = {
 
 const INITIAL_VISIBLE_COUNT = 60;
 
+function getAnswerSummary(q: ParsedQuestion["question"]): string {
+  if (q.type === "mcq") return q.correctAnswer;
+  if (q.type === "multi_select") return q.correctAnswers.join(", ");
+  return q.statements.map((s) => `${s.id.toUpperCase()}:${s.correct ? "Đ" : "S"}`).join(" ");
+}
+
 export default function QuestionPicker({
   bankQuestions,
   selectedQuestions,
@@ -71,7 +77,7 @@ export default function QuestionPicker({
       if (!query) return true;
       return (
         item.question.question.toLowerCase().includes(query) ||
-        item.question.correctAnswer.toLowerCase().includes(query) ||
+        getAnswerSummary(item.question).toLowerCase().includes(query) ||
         item.question.category.toLowerCase().includes(query) ||
         item.question.subcategory.toLowerCase().includes(query)
       );
@@ -303,7 +309,7 @@ export default function QuestionPicker({
                         <p className="mt-1 text-xs text-[color:var(--muted)]">
                           Answer:{" "}
                           <span className="font-medium text-[color:var(--ink)]">
-                            {item.question.correctAnswer}
+                            {getAnswerSummary(item.question)}
                           </span>
                         </p>
                       </div>
@@ -377,7 +383,7 @@ export default function QuestionPicker({
                       {item.question.question}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[color:var(--muted)]">
-                      {item.question.subcategory} · Ans: {item.question.correctAnswer}
+                      {item.question.subcategory} · Ans: {getAnswerSummary(item.question)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">

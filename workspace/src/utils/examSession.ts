@@ -50,9 +50,10 @@ export function prepareExamOrder(
 
   const optionOrders: Record<QuestionId, string[]> = {};
   for (const q of test.questions) {
+    const rawOptions = q.question.type === "true_false" ? [] : q.question.options;
     optionOrders[q.id] = test.settings.shuffleOptions
-      ? shuffleWithRng(q.question.options, rng)
-      : [...q.question.options];
+      ? shuffleWithRng(rawOptions, rng)
+      : [...rawOptions];
   }
 
   return { questionOrder, optionOrders };
@@ -78,7 +79,7 @@ export function gradeExam(params: {
     const rawChosen = params.answers[questionId];
     const chosen = typeof rawChosen === "string" ? rawChosen : null;
     if (chosen !== null) answeredCount += 1;
-    const correct = chosen === question.correctAnswer;
+    const correct = question.type === "mcq" ? chosen === question.correctAnswer : false;
     if (correct) correctCount += 1;
     items.push({ questionId, question, chosen, correct });
   }

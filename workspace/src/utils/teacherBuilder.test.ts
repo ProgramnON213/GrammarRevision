@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ParsedQuestion, Question } from "@/types/grammar";
+import type { McqQuestion, ParsedQuestion } from "@/types/grammar";
 import { buildQuestionId } from "@/utils/questionValidation";
 import {
   DEFAULT_TEST_SETTINGS,
@@ -14,8 +14,9 @@ import {
   type TeacherDraftInput,
 } from "@/utils/teacherBuilder";
 
-function makeParsedQuestion(index: number, overrides?: Partial<Question>): ParsedQuestion {
-  const question: Question = {
+function makeParsedQuestion(index: number, overrides?: Partial<McqQuestion>): ParsedQuestion {
+  const question: McqQuestion = {
+    type: "mcq",
     category: "Tenses",
     subcategory: "Past Simple",
     question: `Sample grammar prompt #${index} _____ yesterday.`,

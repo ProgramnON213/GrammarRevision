@@ -61,6 +61,7 @@ const sampleSubmitted: ExamSubmittedRecord = {
       {
         questionId: "q_1",
         question: {
+          type: "mcq",
           category: "Tenses",
           subcategory: "Past Simple",
           question: "Q1",
@@ -74,6 +75,7 @@ const sampleSubmitted: ExamSubmittedRecord = {
       {
         questionId: "q_2",
         question: {
+          type: "mcq",
           category: "Tenses",
           subcategory: "Past Simple",
           question: "Q2",

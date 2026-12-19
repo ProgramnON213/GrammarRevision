@@ -88,7 +88,10 @@ export default function TestRunner({ token }: { token: string }) {
   const currentOptions = useMemo(
     () =>
       currentQuestionId
-        ? optionOrders[currentQuestionId] ?? currentQuestion?.options ?? []
+        ? optionOrders[currentQuestionId] ??
+          (currentQuestion && currentQuestion.type !== "true_false"
+            ? currentQuestion.options
+            : [])
         : [],
     [currentQuestionId, optionOrders, currentQuestion]
   );

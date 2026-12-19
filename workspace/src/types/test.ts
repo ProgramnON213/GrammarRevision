@@ -2,6 +2,8 @@ import type { ParseIssue, ParsedQuestion, Question } from "@/types/grammar";
 
 export type TestToken = string;
 
+export type TestVersion = 1 | 2;
+
 export type TestSettings = {
   timeLimitMinutes: number | null;
   shuffleQuestions: boolean;
@@ -12,9 +14,10 @@ export type TestSettings = {
 };
 
 export type TestDefinition = {
-  version: 1;
+  version: TestVersion;
   token: TestToken;
   title: string;
+  subject?: string;
   description?: string;
   createdAt?: string;
   settings?: Partial<TestSettings>;
@@ -22,9 +25,10 @@ export type TestDefinition = {
 };
 
 export type LoadedTest = {
-  version: 1;
+  version: TestVersion;
   token: TestToken;
   title: string;
+  subject: string;
   description: string;
   createdAt: string | null;
   settings: TestSettings;

@@ -241,7 +241,13 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
                         Correct answer
                       </span>
                       <span className="mt-0.5 block font-semibold text-emerald-700 dark:text-emerald-400">
-                        {item.question.correctAnswer}
+                        {item.question.type === "mcq"
+                          ? item.question.correctAnswer
+                          : item.question.type === "multi_select"
+                            ? item.question.correctAnswers.join(", ")
+                            : item.question.statements
+                                .map((s) => `${s.id.toUpperCase()}: ${s.correct ? "Đúng" : "Sai"}`)
+                                .join(" · ")}
                       </span>
                     </div>
                   </div>

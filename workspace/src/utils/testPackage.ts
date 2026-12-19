@@ -4,11 +4,13 @@ import type {
   TestLoadResult,
   TestSettings,
   TestToken,
+  TestVersion,
 } from "@/types/test";
 import { parseQuestionsValue } from "./questionValidation";
 
 const TOKEN_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/;
 const MAX_TITLE_LENGTH = 160;
+const MAX_SUBJECT_LENGTH = 80;
 const MIN_TIME_LIMIT_MINUTES = 1;
 const MAX_TIME_LIMIT_MINUTES = 300;
 
@@ -139,11 +141,12 @@ export function parseTestDefinition(
     ]);
   }
 
-  if (raw.version !== 1) {
-    return invalidSchema('Unsupported or missing test "version" (expected 1).', [
-      { fileName, itemIndex: -1, message: 'Missing or unsupported "version" (expected 1).' },
+  if (raw.version !== 1 && raw.version !== 2) {
+    return invalidSchema('Unsupported or missing test "version" (expected 1 or 2).', [
+      { fileName, itemIndex: -1, message: 'Missing or unsupported "version" (expected 1 or 2).' },
     ]);
   }
+  const version: TestVersion = raw.version;
 
   if (typeof raw.token !== "string" || !isValidTestToken(raw.token)) {
     return invalidSchema('Missing or invalid "token".', [
@@ -177,6 +180,20 @@ export function parseTestDefinition(
     ]);
   }
 
+  let subject = "";
+  if (raw.subject !== undefined) {
+    if (typeof raw.subject !== "string" || raw.subject.trim().length > MAX_SUBJECT_LENGTH) {
+      return invalidSchema(`"subject" must be a string (<= ${MAX_SUBJECT_LENGTH} chars).`, [
+        {
+          fileName,
+          itemIndex: -1,
+          message: `"subject" must be a string (<= ${MAX_SUBJECT_LENGTH} chars).`,
+        },
+      ]);
+    }
+    subject = raw.subject.trim();
+  }
+
   let description = "";
   if (raw.description !== undefined) {
     if (typeof raw.description !== "string") {
@@ -208,7 +225,9 @@ export function parseTestDefinition(
     ]);
   }
 
-  const questionResult = parseQuestionsValue(fileName, raw.questions);
+  const questionResult = parseQuestionsValue(fileName, raw.questions, [], {
+    defaultSubject: subject || undefined,
+  });
   if (questionResult.issues.length > 0) {
     return invalidSchema(
       `Test contains ${questionResult.issues.length} invalid question(s).`,
@@ -242,9 +261,10 @@ export function parseTestDefinition(
   }
 
   const test: LoadedTest = {
-    version: 1,
+    version,
     token: raw.token,
     title,
+    subject,
     description,
     createdAt,
     settings: parsedSettings.settings,

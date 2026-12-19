@@ -140,7 +140,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
       const test = loaded.test;
       const expectedIds = test.questions.map((q) => q.id);
       const expectedOptions = Object.fromEntries(
-        test.questions.map((q) => [q.id, q.question.options])
+        test.questions.map((q) => [q.id, q.question.type === "true_false" ? [] : q.question.options])
       );
       const stored = loadStoredExam(test.token, expectedIds, deps.storage, expectedOptions);
 

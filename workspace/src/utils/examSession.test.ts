@@ -14,6 +14,7 @@ const sampleTest: LoadedTest = {
   version: 1,
   token: "sample-past-simple",
   title: "Past Simple — Quick Check",
+  subject: "",
   description: "Sample test",
   createdAt: "2026-12-18T11:30:00.000Z",
   settings: {
@@ -28,6 +29,7 @@ const sampleTest: LoadedTest = {
     {
       id: "q_1",
       question: {
+        type: "mcq",
         category: "Tenses",
         subcategory: "Past Simple",
         question: "We _____ (play) soccer yesterday.",
@@ -39,6 +41,7 @@ const sampleTest: LoadedTest = {
     {
       id: "q_2",
       question: {
+        type: "mcq",
         category: "Tenses",
         subcategory: "Past Simple",
         question: "She _____ (go) home.",
@@ -50,6 +53,7 @@ const sampleTest: LoadedTest = {
     {
       id: "q_3",
       question: {
+        type: "mcq",
         category: "Tenses",
         subcategory: "Past Simple",
         question: "They _____ (be) happy.",

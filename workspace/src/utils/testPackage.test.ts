@@ -113,6 +113,7 @@ describe("parseTestDefinition", () => {
     expect(result.test.version).toBe(1);
     expect(result.test.token).toBe("sample-01");
     expect(result.test.title).toBe("Past Simple Quick Check");
+    expect(result.test.subject).toBe("");
     expect(result.test.description).toBe("");
     expect(result.test.createdAt).toBeNull();
     expect(result.test.settings).toEqual(DEFAULT_TEST_SETTINGS);
@@ -164,13 +165,81 @@ describe("parseTestDefinition", () => {
     if ("code" in nullResult) expect(nullResult.code).toBe("INVALID_SCHEMA");
 
     const badVersion = parseTestDefinition("bad.json", {
-      version: 2,
+      version: 3,
       token: "sample-01",
       title: "Test",
       questions: [validQuestion],
     });
     expect(badVersion.ok).toBe(false);
     if ("code" in badVersion) expect(badVersion.code).toBe("INVALID_SCHEMA");
+  });
+
+  it("parses V2 tests with subject and mixed mcq, multi_select, and true_false questions", () => {
+    const result = parseTestDefinition("math-v2.json", {
+      version: 2,
+      token: "math-v2",
+      title: "Kiểm tra Toán 12",
+      subject: "  Toán  ",
+      questions: [
+        validQuestion,
+        {
+          type: "multi_select",
+          category: "Số học",
+          subcategory: "Số nguyên tố",
+          question: "Chọn các số nguyên tố:",
+          options: ["2", "3", "4", "5"],
+          correctAnswers: ["2", "3", "5"],
+          explanation: "2, 3, 5 là số nguyên tố.",
+          points: 0.5,
+        },
+        {
+          type: "true_false",
+          category: "Hàm số",
+          subcategory: "Đơn điệu",
+          question: "Cho $y = x^2$. Xét đúng sai:",
+          statements: [
+            { text: "$y' = 2x$", correct: true },
+            { text: "Hàm số lẻ", correct: false },
+          ],
+          explanation: "Hàm số chẵn.",
+          points: 1,
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!("test" in result)) return;
+
+    expect(result.test.version).toBe(2);
+    expect(result.test.subject).toBe("Toán");
+    expect(result.test.questions).toHaveLength(3);
+    expect(result.test.questions[0].question.type).toBe("mcq");
+    expect(result.test.questions[0].question.subject).toBe("Toán");
+    expect(result.test.questions[1].question.type).toBe("multi_select");
+    expect(result.test.questions[2].question.type).toBe("true_false");
+    if (result.test.questions[2].question.type === "true_false") {
+      expect(result.test.questions[2].question.statements.map((s) => s.id)).toEqual(["a", "b"]);
+    }
+  });
+
+  it("rejects invalid subject values", () => {
+    const badType = parseTestDefinition("a.json", {
+      version: 2,
+      token: "sample-01",
+      title: "Valid",
+      subject: 123,
+      questions: [validQuestion],
+    });
+    expect(badType.ok).toBe(false);
+
+    const tooLong = parseTestDefinition("a.json", {
+      version: 2,
+      token: "sample-01",
+      title: "Valid",
+      subject: "S".repeat(81),
+      questions: [validQuestion],
+    });
+    expect(tooLong.ok).toBe(false);
   });
 
   it("rejects invalid token or token mismatch against expectedToken", () => {
