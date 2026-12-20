@@ -27,12 +27,13 @@ Run all commands from `workspace/`:
 |---------|-------------|
 | `npm install` | Install frontend and dev tooling dependencies |
 | `npm run dev` | Start Vite dev server (enables `#/teacher` and `POST /__dev/save-test`) |
-| `npm run check` | TypeScript strict type-check (`tsc -b --noEmit`) |
+| `npm run check` | TypeScript strict type-check (`tsc -b --noEmit` across `src/`, `dev/`, and `vite.config.ts`) |
 | `npm run lint` | Run ESLint across `workspace/` |
-| `npm run test` | Run Vitest unit, middleware security, and JSON bank schema tests |
+| `npm run test` | Run Vitest unit, component, middleware security, and JSON bank schema tests |
 | `npm run test:watch` | Run Vitest in watch mode |
-| `npm run build` | Type-check and build production static bundle to `workspace/dist/` (strips `#/teacher` and `exercise/*.json`) |
+| `npm run build` | Type-check and build production static bundle to `workspace/dist/` (strips `#/teacher` and `exercise/**/*.json`, code-splits `TestRunner` and vendor chunks) |
 | `npm run preview` | Preview the built production bundle locally |
+| `npm audit --audit-level=high` | Check committed `package-lock.json` for high/critical vulnerabilities (also enforced in CI) |
 
 ## Architecture & Decisions
 
@@ -45,12 +46,13 @@ The platform is organized into modular capabilities documented in [spec/capabili
 - [ADR-005: Client-Side Rich-Content Rendering Pipeline with KaTeX/mhchem, DOMPurify, and Lazy Mermaid](docs/decisions/ADR-005-rich-content-pipeline-and-lazy-mermaid.md) — Placeholder-protected LaTeX + `mhchem` before `marked` GFM parsing, unified `DOMPurify` XSS boundary for HTML/MathML/SVG, dynamic-only Mermaid loading, and `jsdom` test rationale.
 - [ADR-006: Backward-Compatible Multi-Type Question Union and Nested Subject Banks](docs/decisions/ADR-006-backward-compatible-multi-type-question-schema.md) — Discriminated union (`mcq`, `multi_select`, `true_false`), zero-edit V1 compatibility, stable MCQ IDs, `TestVersion = 1 | 2`, and recursive `exercise/<subject>/*.json` banks.
 - [ADR-007: Multi-Type MOET 2025 Weighted Grading and `azota-exam-v2` Storage](docs/decisions/ADR-007-multi-type-moet-grading-and-storage-v2.md) — Discriminated `StudentAnswer`, MOET 2025 progressive Đúng/Sai scoring (`0/10/25/50/100%`), weighted 10-point normalization with V1 parity, canonical Đúng/Sai ordering, and `azota-exam-v2:<token>` validation.
+- [ADR-008: Route-Level Code Splitting and Vendor Chunking](docs/decisions/ADR-008-route-code-splitting-and-vendor-chunking.md) — Lazy `TestRunner` loading and Rollup `manualChunks` (`react-vendor`, `katex-vendor`, `rich-markdown`), cutting `#/` initial JS by `-68.9%` gzip (`199.47 kB` -> `62.02 kB`) with zero `> 500 kB` chunk warnings.
 
 ## Project Map
 
 - **Context, Specs & Decisions**
   - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
-  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-007`)
+  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-008`)
   - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
   - `spec/SPEC-*.md` — Per-module specifications and V2 delta specs
   - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)

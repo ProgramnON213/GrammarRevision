@@ -104,7 +104,7 @@ export type ParseIssue = {
 
 Exported constants and functions (extending V1 exports without breaking existing signatures):
 
-1. `DEFAULT_QUESTION_POINTS = 1` and `MAX_QUESTION_POINTS = 100`
+1. `DEFAULT_QUESTION_POINTS = 1` (minimum allowed `points`: `0.0001`, maximum: `100`)
 2. `getQuestionPoints(q: Question): number`
    - Returns `q.points ?? DEFAULT_QUESTION_POINTS`.
 3. `inferSubjectFromPath(relativePath: string): string | undefined`
@@ -124,15 +124,13 @@ Exported constants and functions (extending V1 exports without breaking existing
    - **Backward compatibility for V1 MCQ:** When `q.type === "mcq"`, computes the exact V1 key:
      `q_${fnv1aBase36(`${normalize(q.category)}|${normalize(q.subcategory)}|${normalize(q.question)}`)}`
      so every existing V1 question keeps its exact deterministic ID.
-   - For `"multi_select"` and `"true_false"`, prefixes with `${q.type}|`:
-     `q_${fnv1aBase36(`${q.type}|${normalize(q.category)}|${normalize(q.subcategory)}|${normalize(q.question)}`)}`
-     so questions of different types with the same stem never collide.
-5. `validateQuestion(raw: unknown): string | null` and `normalizeQuestion(raw: unknown, options?: { defaultSubject?: string }): { ok: true; question: Question } | { ok: false; error: string }`
+   - For `"multi_select"` and `"true_false"`, prefixes with `${q.type}|` and includes normalized sorted options (`|opts:...`) or statement texts (`|stmts:...`) so questions sharing a generic prompt stem (e.g., `"Xét tính đúng sai của các mệnh đề sau:"`) never collide.
+5. `normalizeQuestion(raw: unknown, options?: { defaultSubject?: string }): { ok: true; question: Question } | { ok: false; error: string }`
    - **Common fields:**
      - `type`: optional in raw JSON; if omitted (`undefined`), defaults to `"mcq"`. If present, must be `"mcq" | "multi_select" | "true_false"`.
      - `subject`: optional; if present, must be a non-empty string (<= 80 chars). If omitted and `options?.defaultSubject` is provided, populated from `defaultSubject`.
      - `category`, `subcategory`, `question`, `explanation`: required non-empty strings.
-     - `points`: optional; if present, must be a finite number `> 0` and `<= 100`.
+     - `points`: optional; if present, must be a finite number `>= 0.0001` and `<= 100`.
    - **Type `"mcq"`:**
      - `options`: array of `>= 2` unique non-empty strings (`new Set(options).size === options.length`).
      - `correctAnswer`: non-empty string present in `options`.

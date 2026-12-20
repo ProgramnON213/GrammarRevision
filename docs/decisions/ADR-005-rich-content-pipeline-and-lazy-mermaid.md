@@ -17,13 +17,13 @@ Evolving the platform from English-only grammar drills into a multi-subject exam
 ## Decision
 1. **Placeholder-protected LaTeX before Markdown (`workspace/src/utils/richContent.ts`):**
    - Split ```` ```mermaid ```` fences into separate `{ kind: "mermaid", code }` segments and unwrap ```` ```svg ```` fences into `.rc-svg-wrap` blocks.
-   - Protect fenced/inline code spans first, then render LaTeX + `katex/contrib/mhchem` (`throwOnError: false, strict: "ignore"`) behind opaque placeholders *before* running `marked` (GFM enabled) so underscores (`$a_1 + a_2$`) and asterisks inside formulas are never mangled into Markdown emphasis.
-   - Apply Pandoc-style `$...$` currency boundary rules (no whitespace after opening `$`, no whitespace before closing `$`, no ASCII digit immediately after closing `$`).
+   - Protect fenced/inline code spans first (slicing line-by-line in $O(N)$ and preserving unmatched multi-backtick runs verbatim), then render LaTeX + `katex/contrib/mhchem` (`throwOnError: false, strict: "ignore", trust: false, maxExpand: 200, maxSize: 100`) behind per-call collision-free sentinel placeholders *before* running `marked` (GFM enabled) so underscores (`$a_1 + a_2$`) and asterisks inside formulas are never mangled into Markdown emphasis and literal sentinel text cannot hijack restoration.
+   - Handle escaped backslashes (`\\`) before math delimiters (`\\$x$`, `\\[`) and apply Pandoc-style `$...$` currency boundary rules (no whitespace after opening `$`, no whitespace before closing `$`, no ASCII digit immediately after closing `$`).
    - Support an `inline` mode (`marked.parseInline`) for single-line options/statements that automatically upgrades to block layout when block constructs (tables, lists, display math, SVG, Mermaid) appear.
 2. **Unified `DOMPurify` XSS boundary (`sanitizeRichHtml`):**
    - Configure `DOMPurify` with `USE_PROFILES: { html: true, svg: true, mathMl: true }` (preserving KaTeX MathML/HTML/SVG fractions and safe author SVGs) and `ADD_TAGS: ["use"]`.
-   - Forbid `script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `textarea`, `select`, `button`, `foreignObject`, SVG animation tags, `meta`, `link`, and `base`.
-   - Enforce `isSafeMediaUrl()` via `DOMPurify` attribute hooks on `<img src>` and `<a href>`, restrict SVG `<use>`/`<image>` `href`/`xlink:href` to local `#fragment` IDs, harden external links with `target="_blank" rel="noopener noreferrer"`, and default images to `loading="lazy"`.
+   - Forbid `script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `textarea`, `select`, `button`, `foreignObject`, SVG animation tags, `meta`, `link`, and `base`, plus `FORBID_ATTR: ["srcset"]`.
+   - Enforce `isSafeMediaUrl()` / `isSafeLinkUrl()` (rejecting ASCII control-character obfuscation) via `DOMPurify` attribute hooks on `<img src>` and `<a>` (`href` and `xlink:href`), restrict SVG `<use>`/`<image>`/`<feImage>` `href`/`xlink:href` to local `#fragment` IDs, strip unsafe inline CSS (`url(...)`, `@import`, `expression(...)`, `position: fixed/sticky`, and non-KaTeX `position: absolute`), harden external links with `target="_blank" rel="noopener noreferrer"`, and default images to `loading="lazy"`.
 3. **Strictly lazy-loaded, serialized Mermaid (`workspace/src/utils/mermaidRenderer.ts`, `MermaidDiagram.tsx`):**
    - Load Mermaid exclusively via dynamic `import("mermaid")` (zero static imports anywhere in `src/`).
    - Serialize concurrent `mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme })` + `mermaid.render()` calls through a promise queue so multiple diagrams on one page do not race on global Mermaid state, sync theme with `<html class="dark">` via `MutationObserver`, sanitize returned SVGs through `sanitizeRichHtml()`, and render a non-throwing Vietnamese error fallback on syntax failures.
@@ -50,5 +50,5 @@ Evolving the platform from English-only grammar drills into a multi-subject exam
 ## Consequences
 - **Zero eager cost for Mermaid:** Production builds keep `mermaid` out of the entry bundle (`0` static imports enforced in verification).
 - **Relative KaTeX fonts for GitHub Pages:** Importing `katex/dist/katex.min.css` through Vite (`base: "./"`) emits relative font paths with zero hardcoded `/assets/` URLs.
-- **Auditable security boundary:** Every untrusted HTML/SVG string passes through `sanitizeRichHtml()`, backed by 21 unit tests in `richContent.test.ts` and 4 tests in `MermaidDiagram.test.ts`.
+- **Auditable security boundary:** Every untrusted HTML/SVG string passes through `sanitizeRichHtml()`, backed by 23 unit tests in `richContent.test.ts`, 4 renderer tests in `MermaidDiagram.test.ts`, and 2 component tests in `MermaidDiagram.test.tsx`.
 - **Trade-off:** Interactive geometry/graphing calculators (JSXGraph, Desmos) and audio embeds remain out of scope for V2 and can be added as additional segment kinds later without changing the `<RichContent />` prop contract.

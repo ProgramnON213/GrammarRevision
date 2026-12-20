@@ -18,8 +18,8 @@ V1 of the platform modeled every question as a single flat English grammar MCQ o
    - Enforce unique `options` (`new Set(options).size === options.length`) on both `mcq` and `multi_select` to prevent ambiguous answer selection and catch copy-paste errors.
    - Model Vietnamese `"Đúng Sai"` (`true_false`) with `statements: TrueFalseStatement[]` (`1..26` items, typically 4: `a, b, c, d`), where omitted statement `id`s are auto-assigned `"a"`, `"b"`, `"c"`, `"d"`... by index during normalization, and each statement supports an optional per-statement `explanation`.
 2. **Parser-boundary V1 normalization (`workspace/src/utils/questionValidation.ts`):**
-   - `normalizeQuestion()` treats omitted `type` in raw JSON as `"mcq"`, validates optional `points` (`> 0` and `<= 100`, defaulting to `1` via `getQuestionPoints()`), and populates omitted `subject` from an optional `defaultSubject` argument.
-   - `buildQuestionId(q)` keeps the exact V1 hash key (`normalize(category)|normalize(subcategory)|normalize(question)`) when `q.type === "mcq"`, and prefixes `${q.type}|` for `multi_select` and `true_false`.
+   - `normalizeQuestion()` treats omitted `type` in raw JSON as `"mcq"`, validates optional `points` (`>= 0.0001` and `<= 100`, defaulting to `1` via `getQuestionPoints()`), and populates omitted `subject` from an optional `defaultSubject` argument.
+   - `buildQuestionId(q)` keeps the exact V1 hash key (`normalize(category)|normalize(subcategory)|normalize(question)`) when `q.type === "mcq"`, and prefixes `${q.type}|` plus normalized options (`multi_select`) or statement texts (`true_false`) so shared prompt stems never collide.
 3. **Dual-version `TestDefinition` (`workspace/src/types/test.ts`, `workspace/src/utils/testPackage.ts`):**
    - Expand `TestVersion` to `1 | 2` and add optional `subject` (`<= 80` chars, normalized to `""` on `LoadedTest` and propagated as `defaultSubject` to question parsing).
    - `workspace/dev/saveTestMiddleware.ts` delegates directly to `parseTestDefinition()`, so dev saves inherit V2 validation automatically.

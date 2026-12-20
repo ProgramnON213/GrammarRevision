@@ -92,15 +92,9 @@ export function parseRichContent(
 ): RichContentSegment[];
 
 /**
- * Returns true if the content contains any rich syntax (LaTeX, Markdown tables,
- * formatting, images, SVG, or Mermaid) — useful for quick inspection or previews.
- */
-export function hasMermaidBlock(input: string): boolean;
-
-/**
  * Validates whether an image/link URL is allowed (relative path, http:, https:,
  * or safe raster data:image/png|jpeg|gif|webp;base64,...). Rejects javascript:,
- * vbscript:, data:text/html, and data:image/svg+xml.
+ * vbscript:, data:text/html, data:image/svg+xml, and control characters.
  */
 export function isSafeMediaUrl(url: string): boolean;
 ```
@@ -149,8 +143,8 @@ export function RichContent({ content, inline = false, className }: RichContentP
 - **Strict XSS Sanitization (`DOMPurify`):**
   - Enabled profiles: `{ html: true, svg: true, mathMl: true }` (preserving KaTeX HTML + MathML + KaTeX/author SVGs).
   - Explicitly forbidden tags: `script`, `style`, `iframe`, `object`, `embed`, `form`, `input`, `textarea`, `select`, `button`, `foreignObject`, `animate`, `animateMotion`, `animateTransform`, `set`, `meta`, `link`, `base`.
-  - All `on*` event attributes (`onload`, `onerror`, `onclick`, etc.) and unsafe URI schemes (`javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml`) are stripped.
-  - External `<use href="http...">` / `<image href="http...">` inside SVGs are stripped (local fragment `#id` allowed).
+  - All `on*` event attributes (`onload`, `onerror`, `onclick`, etc.), `srcset`, unsafe URI schemes (`javascript:`, `vbscript:`, `data:text/html`, `data:image/svg+xml`, or control-character obfuscated URLs), and unsafe inline CSS (`url(...)`, `@import`, `expression(...)`, `position: fixed/sticky`, and `position: absolute` outside KaTeX) are stripped.
+  - External `<use href="http...">` / `<image href="http...">` / `<feImage href="http...">` and unsafe `<a xlink:href="...">` inside SVGs are stripped (local fragment `#id` allowed).
 
 #### 5. Lazy-Loaded Mermaid Diagrams (`MermaidDiagram.tsx`)
 - Fenced ```` ```mermaid ```` blocks are extracted into `{ kind: "mermaid", code }` segments by `parseRichContent()`.
@@ -171,13 +165,7 @@ export function RichContent({ content, inline = false, className }: RichContentP
 
 ## Code Style
 
-Pure TypeScript parsing and sanitization in `utils/richContent.ts` separated from React rendering in `components/rich/`, matching the architecture of `testPackage.ts` and `examSession.ts`:
-
-```ts
-export function hasMermaidBlock(input: string): boolean {
-  return /(^|\n)```mermaid[ \t]*\r?\n/.test(input);
-}
-```
+Pure TypeScript parsing and sanitization in `utils/richContent.ts` separated from React rendering in `components/rich/`, matching the architecture of `testPackage.ts` and `examSession.ts`.
 
 Component code uses `useMemo` for `parseRichContent`, `cn()` from `@/lib/utils`, and strict TypeScript types (`"strict": true`).
 

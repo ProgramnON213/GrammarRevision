@@ -10,10 +10,25 @@ All notable user-facing changes to the Azota-Style Test Platform are documented 
 - **Multi-subject sample banks & V2 test fixture:** Added sample Vietnamese Math (`exercise/math/ham-so-va-hinh-hoc.json`) and Chemistry (`exercise/chemistry/hoa-hoc-co-ban.json`) banks plus `workspace/public/tests/sample-multi-subject.json`.
 - **Multi-type student exam runner & Vietnamese UX (`exam-runner-v2`):** Upgraded student exams (`#/` and `#/t/<token>`) to 100% Vietnamese, subject-agnostic copy with interactive controls for `mcq`, `multi_select`, and Vietnamese `"Đúng / Sai"` (`a/b/c/d`), `<RichContent />` rendering across stems/options/statements/descriptions/explanations, `"Làm dở"` partial-answer tracking in `QuestionPalette` and `SubmitConfirmDialog`, MOET 2025 progressive partial scoring (`0/10/25/50/100%`) with weighted 10-point normalization, per-statement review on `ExamScorecard`, and versioned `azota-exam-v2:<token>` draft/result persistence.
 - **Multi-subject Teacher Builder & live rich previews (`teacher-builder-v2`):** Upgraded dev-only `#/teacher` to full Vietnamese UI with automatic path-based subject inference (`exercise/<subject>/*.json`), 5 cascading filters (`Môn học`, `Dạng câu hỏi`, `Chủ đề`, `Chủ đề con`, `Tìm kiếm`), live `<RichContent />` question previews with expandable detail cards, live points/type summaries, and `version: 2` test export/save with verified zero production bundle leakage.
-- **Architecture Decision Records (`ADR-005`–`ADR-007`):** Documented the rich-content rendering/sanitization pipeline (and lazy Mermaid + `jsdom` choice), the backward-compatible multi-type question union, and MOET 2025 weighted grading with `azota-exam-v2` storage.
+- **Architecture Decision Records (`ADR-005`–`ADR-008`):** Documented the rich-content rendering/sanitization pipeline (and lazy Mermaid + `jsdom` choice), the backward-compatible multi-type question union, MOET 2025 weighted grading with `azota-exam-v2` storage, and route-level code splitting with vendor chunking.
+- **CI security audit & UI/middleware regression tests:** Added `npm audit --audit-level=high` to `.github/workflows/deploy.yml`, expanded `tsconfig.json` to type-check `dev/` and `vite.config.ts`, and added tests covering `TestRunner` keyboard shortcuts & timer auto-submit, `MermaidDiagram` dark-mode re-rendering & unmount cancellation, and `saveTestMiddleware` symlink rejection.
 
 ### Changed
 - Organized existing English grammar banks under `exercise/english/*.json` (contents unchanged; flat `exercise/*.json` remains supported) and enforced unique `options` on both `mcq` and `multi_select`.
+- Lazy-loaded `TestRunner` at the route boundary and split stable vendor chunks (`react-vendor`, `katex-vendor`, `rich-markdown`), cutting initial `#/` JS from `657.28 kB` (`199.47 kB` gzip) to `191.96 kB` (`62.02 kB` gzip) with zero chunk-size warnings.
+- Consolidated duplicated question-type label switches and object guards into `questionValidation.ts`, precomputed searchable bank text in `QuestionPicker`, and eliminated redundant per-render status passes in `QuestionPalette` and `ExamScorecard`.
+
+### Fixed
+- Prevented `QuestionId` collisions on `multi_select` and `true_false` questions sharing generic prompt stems by hashing normalized options/statement texts (keeping V1 `mcq` IDs unchanged) and surfacing a `ParseIssue` warning when `teacherBank.ts` skips duplicate IDs.
+- Enforced a `0.0001` minimum on question `points` so very small decimal weights cannot round `maxPoints` to `0` and invalidate saved results on reload.
+- Fixed `$...$` / `\[...\]` parsing around unmatched multi-backtick runs and escaped backslashes (`\\`), fixed $O(N^2)$ line slicing in `protectCodeRegions()`, and stopped `QuestionPicker` from slicing LaTeX formulas mid-expression in the selected-questions sidebar.
+
+### Security
+- Hardened `richContent.ts` against control-character URL obfuscation, `<img srcset>`, SVG `<a xlink:href>` / `<feImage>`, unsafe inline CSS (`url()`, `@import`, `expression()`, `position: fixed/sticky`, non-KaTeX `position: absolute`), placeholder sentinel collisions, and unbounded KaTeX macro expansion (`trust: false`, `maxExpand: 200`, `maxSize: 100`).
+- Tightened `examStorage.ts` validation of submitted records to require integer counts and `totalQuestions === items.length`.
+
+### Removed
+- Removed unused `babel-plugin-react-dev-locator` dev dependency, unused `validateQuestion`/`hasMermaidBlock` exports, and unused NDJSON fallback parsing in `questionValidation.ts`.
 
 ## [1.0.0] - 2026-12-18
 

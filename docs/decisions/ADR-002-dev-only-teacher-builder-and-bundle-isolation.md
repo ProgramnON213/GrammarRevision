@@ -21,7 +21,7 @@ Key constraints:
    - `import.meta.glob("../../../exercise/**/*.json")` lives exclusively in `workspace/src/utils/teacherBank.ts`, imported only by `TeacherBuilder.tsx`.
    - Pure question validation helpers (`questionValidation.ts`) stay completely free of `import.meta.glob`.
 2. **Dev-only Vite config & no production sourcemaps:**
-   - `workspace/vite.config.ts` registers `devTeacherSavePlugin()` and `react-dev-locator` only when `command === "serve"`, and sets `build.sourcemap: false` so production builds do not emit source maps alongside static assets.
+   - `workspace/vite.config.ts` registers `devTeacherSavePlugin()` only when `command === "serve"`, and sets `build.sourcemap: false` so production builds do not emit source maps alongside static assets.
 3. **Hardened Node save middleware (`workspace/dev/saveTestMiddleware.ts`):**
    - Mounted only at `POST /__dev/save-test` during `vite` dev server.
    - Enforces: `POST`-only (`405`), loopback `Host` + matching `Origin` + `Sec-Fetch-Site` (`same-origin`/`none`) check (`403`), `application/json` `Content-Type` (`415`), `1 MB` max payload (`413`), full `TestDefinition` + question + duplicate-ID validation via `isValidTestToken()` and `parseTestDefinition()` imported from `../src/utils/testPackage` (`400`), and `fs.realpathSync` + `path.relative` + `fs.lstatSync` symlink rejection confined strictly to `workspace/public/tests/`.
