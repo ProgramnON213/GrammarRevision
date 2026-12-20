@@ -11,7 +11,8 @@ import type {
 } from "@/types/grammar";
 
 export const DEFAULT_QUESTION_POINTS = 1;
-export const MAX_QUESTION_POINTS = 100;
+const MIN_QUESTION_POINTS = 0.0001;
+const MAX_QUESTION_POINTS = 100;
 const MAX_SUBJECT_LENGTH = 80;
 const MAX_STATEMENT_ID_LENGTH = 16;
 const MAX_STATEMENTS = 26;
@@ -41,8 +42,22 @@ function isNonEmptyString(v: unknown): v is string {
   return typeof v === "string" && v.trim().length > 0;
 }
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
+export function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function getQuestionTypeLabel(
+  type: QuestionType,
+  variant: "full" | "short" = "full"
+): string {
+  switch (type) {
+    case "mcq":
+      return "Trắc nghiệm";
+    case "multi_select":
+      return variant === "short" ? "Chọn nhiều" : "Chọn nhiều đáp án";
+    case "true_false":
+      return "Đúng / Sai";
+  }
 }
 
 function normalizeText(s: string): string {
@@ -92,7 +107,16 @@ export function inferSubjectFromPath(relativePath: string): string | undefined {
 
 export function buildQuestionId(q: Question): QuestionId {
   const baseKey = `${normalizeText(q.category)}|${normalizeText(q.subcategory)}|${normalizeText(q.question)}`;
-  const key = q.type === "mcq" ? baseKey : `${q.type}|${baseKey}`;
+  let key: string;
+  if (q.type === "mcq") {
+    key = baseKey;
+  } else if (q.type === "multi_select") {
+    const optsKey = [...q.options].map(normalizeText).sort().join("|");
+    key = `multi_select|${baseKey}|opts:${optsKey}`;
+  } else {
+    const stmtsKey = q.statements.map((stmt) => normalizeText(stmt.text)).join("|");
+    key = `true_false|${baseKey}|stmts:${stmtsKey}`;
+  }
   return `q_${fnv1aBase36(key)}`;
 }
 
@@ -163,12 +187,12 @@ export function normalizeQuestion(
     if (
       typeof raw.points !== "number" ||
       !Number.isFinite(raw.points) ||
-      raw.points <= 0 ||
+      raw.points < MIN_QUESTION_POINTS ||
       raw.points > MAX_QUESTION_POINTS
     ) {
       return {
         ok: false,
-        error: `"points" must be a finite number > 0 and <= ${MAX_QUESTION_POINTS}.`,
+        error: `"points" must be a finite number >= ${MIN_QUESTION_POINTS} and <= ${MAX_QUESTION_POINTS}.`,
       };
     }
     points = raw.points;
@@ -301,42 +325,24 @@ export function normalizeQuestion(
   return { ok: true, question: q };
 }
 
-export function validateQuestion(raw: unknown): string | null {
-  const result = normalizeQuestion(raw);
-  return result.ok ? null : result.error;
-}
-
-function parseNdjson(text: string): unknown[] {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-  return lines.map((l) => JSON.parse(l));
-}
-
 export function parseQuestionsText(
   fileName: string,
   text: string,
   options?: ParseQuestionsOptions
 ): { parsed: ParsedQuestion[]; issues: ParseIssue[] } {
-  const issues: ParseIssue[] = [];
   let payload: unknown;
 
   try {
     payload = JSON.parse(text);
   } catch (error) {
-    try {
-      payload = parseNdjson(text);
-    } catch {
-      const message = error instanceof Error ? error.message : "Unknown JSON parse error.";
-      return {
-        parsed: [],
-        issues: [{ fileName, itemIndex: -1, message: `File is not valid JSON. ${message}`.trim() }],
-      };
-    }
+    const message = error instanceof Error ? error.message : "Unknown JSON parse error.";
+    return {
+      parsed: [],
+      issues: [{ fileName, itemIndex: -1, message: `File is not valid JSON. ${message}`.trim() }],
+    };
   }
 
-  return parseQuestionsValue(fileName, payload, issues, options);
+  return parseQuestionsValue(fileName, payload, [], options);
 }
 
 export function parseQuestionsValue(

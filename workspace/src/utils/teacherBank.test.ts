@@ -90,7 +90,7 @@ describe("buildTeacherBankFromEntries", () => {
     expect(byPrompt.get("Root question?")?.subject).toBeUndefined();
   });
 
-  it("deduplicates identical QuestionIds across files and retains valid items alongside parse issues", () => {
+  it("deduplicates identical QuestionIds across files with a ParseIssue warning and retains valid items", () => {
     const duplicateMcq = {
       category: "Tenses",
       subcategory: "Past Simple",
@@ -107,7 +107,9 @@ describe("buildTeacherBankFromEntries", () => {
 
     expect(data.questions).toHaveLength(1);
     expect(data.questions[0].question.subject).toBe("Tiếng Anh");
-    expect(data.issues).toHaveLength(1);
+    expect(data.issues).toHaveLength(2);
     expect(data.issues[0].fileName).toBe("english/a.json");
+    expect(data.issues[1].fileName).toBe("english/b.json");
+    expect(data.issues[1].message).toMatch(/duplicate question id/i);
   });
 });

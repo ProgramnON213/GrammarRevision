@@ -39,8 +39,16 @@ export function buildTeacherBankFromEntries(
     const parsed = parseQuestionsValue(label, payload, [], { defaultSubject });
     issues.push(...parsed.issues);
 
-    for (const item of parsed.parsed) {
-      if (seenIds.has(item.id)) continue;
+    for (let i = 0; i < parsed.parsed.length; i += 1) {
+      const item = parsed.parsed[i];
+      if (seenIds.has(item.id)) {
+        issues.push({
+          fileName: label,
+          itemIndex: i,
+          message: `Duplicate question ID "${item.id}" skipped.`,
+        });
+        continue;
+      }
       seenIds.add(item.id);
       questions.push(item);
     }

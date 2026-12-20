@@ -6,7 +6,7 @@ import type {
   TestToken,
   TestVersion,
 } from "@/types/test";
-import { parseQuestionsValue } from "./questionValidation";
+import { isPlainObject, parseQuestionsValue } from "./questionValidation";
 
 const TOKEN_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,63}$/;
 const MAX_TITLE_LENGTH = 160;
@@ -22,10 +22,6 @@ export const DEFAULT_TEST_SETTINGS: TestSettings = {
   allowRetake: true,
   requireStudentName: false,
 };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function isValidTestToken(raw: string): boolean {
   return TOKEN_REGEX.test(raw);

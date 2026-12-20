@@ -6,8 +6,12 @@ import {
   inferSubjectFromPath,
   normalizeQuestion,
   parseQuestionsText,
-  validateQuestion,
 } from "@/utils/questionValidation";
+
+function getValidationError(raw: unknown): string | null {
+  const res = normalizeQuestion(raw);
+  return res.ok ? null : res.error;
+}
 
 describe("questionValidation", () => {
   it("builds deterministic ids matching V1 for mcq and differentiates new question types", () => {
@@ -51,6 +55,27 @@ describe("questionValidation", () => {
     expect(idMulti).not.toEqual(id1);
     expect(idTf).not.toEqual(id1);
     expect(idTf).not.toEqual(idMulti);
+
+    // Shared prompt stems with different options/statements produce distinct IDs
+    const idMultiOther = buildQuestionId({
+      type: "multi_select",
+      category: "Tenses",
+      subcategory: "Past Simple",
+      question: "We _____ (play) soccer at the park yesterday.",
+      options: ["go", "went"],
+      correctAnswers: ["went"],
+      explanation: "ok",
+    });
+    const idTfOther = buildQuestionId({
+      type: "true_false",
+      category: "Tenses",
+      subcategory: "Past Simple",
+      question: "We _____ (play) soccer at the park yesterday.",
+      statements: [{ id: "a", text: "Statement B", correct: false }],
+      explanation: "ok",
+    });
+    expect(idMultiOther).not.toEqual(idMulti);
+    expect(idTfOther).not.toEqual(idTf);
   });
 
   it("parses an array JSON file with omitted type (V1 backward compatibility)", () => {
@@ -75,32 +100,6 @@ describe("questionValidation", () => {
     expect(getQuestionPoints(r.parsed[0].question)).toBe(DEFAULT_QUESTION_POINTS);
   });
 
-  it("parses NDJSON fallback", () => {
-    const r = parseQuestionsText(
-      "a.ndjson",
-      [
-        JSON.stringify({
-          category: "Tenses",
-          subcategory: "Past Simple",
-          question: "We _____ (play) soccer at the park yesterday.",
-          options: ["play", "played", "playing", "plays"],
-          correctAnswer: "played",
-          explanation: "ok",
-        }),
-        JSON.stringify({
-          category: "Tenses",
-          subcategory: "Past Simple",
-          question: "They _____ (walk) home.",
-          options: ["walk", "walked"],
-          correctAnswer: "walked",
-          explanation: "ok",
-        }),
-      ].join("\n")
-    );
-    expect(r.parsed.length).toBe(2);
-    expect(r.issues.length).toBe(0);
-  });
-
   it("reports invalid items and invalid JSON files", () => {
     const badItem = parseQuestionsText("bad.json", JSON.stringify([{ a: 1 }]));
     expect(badItem.parsed.length).toBe(0);
@@ -116,7 +115,7 @@ describe("questionValidation", () => {
   });
 
   it("rejects duplicate options on both mcq and multi_select", () => {
-    const dupMcq = validateQuestion({
+    const dupMcq = getValidationError({
       type: "mcq",
       category: "Toán",
       subcategory: "Đại số",
@@ -127,7 +126,7 @@ describe("questionValidation", () => {
     });
     expect(dupMcq).toMatch(/duplicate/i);
 
-    const dupMulti = validateQuestion({
+    const dupMulti = getValidationError({
       type: "multi_select",
       category: "Toán",
       subcategory: "Đại số",
@@ -158,7 +157,7 @@ describe("questionValidation", () => {
     }
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "multi_select",
         category: "Số học",
         subcategory: "Số nguyên tố",
@@ -170,7 +169,7 @@ describe("questionValidation", () => {
     ).toMatch(/correctAnswers/i);
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "multi_select",
         category: "Số học",
         subcategory: "Số nguyên tố",
@@ -182,7 +181,7 @@ describe("questionValidation", () => {
     ).toMatch(/options/i);
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "multi_select",
         category: "Số học",
         subcategory: "Số nguyên tố",
@@ -219,7 +218,7 @@ describe("questionValidation", () => {
     }
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "true_false",
         category: "Hàm số",
         subcategory: "Đơn điệu",
@@ -230,7 +229,7 @@ describe("questionValidation", () => {
     ).toMatch(/statements/i);
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "true_false",
         category: "Hàm số",
         subcategory: "Đơn điệu",
@@ -244,7 +243,7 @@ describe("questionValidation", () => {
     ).toMatch(/duplicate/i);
 
     expect(
-      validateQuestion({
+      getValidationError({
         type: "true_false",
         category: "Hàm số",
         subcategory: "Đơn điệu",
@@ -255,7 +254,7 @@ describe("questionValidation", () => {
     ).toMatch(/boolean/i);
   });
 
-  it("validates points and subject constraints", () => {
+  it("validates points (including >= 0.0001 rounding floor) and subject constraints", () => {
     const base = {
       type: "mcq",
       category: "Toán",
@@ -266,15 +265,16 @@ describe("questionValidation", () => {
       explanation: "E",
     };
 
-    for (const badPoints of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 101, "1"]) {
-      expect(validateQuestion({ ...base, points: badPoints })).toMatch(/points/i);
+    for (const badPoints of [0, 0.00001, -1, Number.NaN, Number.POSITIVE_INFINITY, 101, "1"]) {
+      expect(getValidationError({ ...base, points: badPoints })).toMatch(/points/i);
     }
-    expect(validateQuestion({ ...base, points: 0.25 })).toBeNull();
-    expect(validateQuestion({ ...base, points: 100 })).toBeNull();
+    expect(getValidationError({ ...base, points: 0.0001 })).toBeNull();
+    expect(getValidationError({ ...base, points: 0.25 })).toBeNull();
+    expect(getValidationError({ ...base, points: 100 })).toBeNull();
 
-    expect(validateQuestion({ ...base, subject: "" })).toMatch(/subject/i);
-    expect(validateQuestion({ ...base, subject: "S".repeat(81) })).toMatch(/subject/i);
-    expect(validateQuestion({ ...base, subject: "Vật lý" })).toBeNull();
+    expect(getValidationError({ ...base, subject: "" })).toMatch(/subject/i);
+    expect(getValidationError({ ...base, subject: "S".repeat(81) })).toMatch(/subject/i);
+    expect(getValidationError({ ...base, subject: "Vật lý" })).toBeNull();
   });
 
   it("infers Vietnamese subject display names from nested exercise paths", () => {
