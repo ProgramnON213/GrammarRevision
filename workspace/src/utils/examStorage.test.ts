@@ -303,6 +303,25 @@ describe("examStorage v2", () => {
       })
     );
     expect(loadStoredExam("sample-multi-subject", sampleQuestions, storage)).toBeNull();
+
+    // totalQuestions mismatched with items.length or non-integer counts
+    storage.setItem(
+      getExamStorageKey("sample-multi-subject"),
+      JSON.stringify({
+        ...sampleSubmitted,
+        result: { ...sampleSubmitted.result, totalQuestions: 99 },
+      })
+    );
+    expect(loadStoredExam("sample-multi-subject", sampleQuestions, storage)).toBeNull();
+
+    storage.setItem(
+      getExamStorageKey("sample-multi-subject"),
+      JSON.stringify({
+        ...sampleSubmitted,
+        result: { ...sampleSubmitted.result, correctCount: 1.5 },
+      })
+    );
+    expect(loadStoredExam("sample-multi-subject", sampleQuestions, storage)).toBeNull();
   });
 
   it("handles throwing storage backends gracefully", () => {

@@ -11,11 +11,22 @@ export type ParseRichContentOptions = {
   inline?: boolean;
 };
 
-const SAFE_RASTER_DATA_URL = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+const SAFE_RASTER_DATA_URL = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/= ]+$/i;
 const SAFE_HTTP_URL = /^https?:\/\//i;
 const SAFE_MAILTO_URL = /^mailto:/i;
 const SAFE_LOCAL_FRAGMENT = /^#[A-Za-z_][A-Za-z0-9_.:-]*$/;
 const HAS_SCHEME = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+// eslint-disable-next-line no-control-regex
+const HAS_CONTROL_CHAR = /[\u0000-\u001f\u007f]/;
+const UNSAFE_STYLE_RE = /url\s*\(|@import|expression\s*\(|behavior\s*:|-moz-binding\s*:|position\s*:\s*(?:fixed|sticky)\b/i;
+const ABSOLUTE_POSITION_RE = /position\s*:\s*absolute\b/i;
+const OPEN_FENCE_RE = /^[ \t]*(`{3,}|~{3,})[ \t]*([^\s`~]*)[ \t]*$/;
+const CLOSE_BACKTICK_FENCE_RE = /^[ \t]*(`{3,})[ \t]*$/;
+const CLOSE_TILDE_FENCE_RE = /^[ \t]*(~{3,})[ \t]*$/;
+const CODE_FENCE_LINE_RE = /^[ \t]*(`{3,}|~{3,})[^\n]*$/;
+const BLOCK_CONSTRUCT_RE = /(^|\n)[ \t]*(?:#{1,6} |[-*+] |\d+\. |> |---+$|\*\*\*+$)/;
+const TABLE_CONSTRUCT_RE = /(^|\n)\|?[^\n]*\|[^\n]*\n\|?[ \t:|-]*-{3,}[ \t:|-]*(\n|$)/;
+const BLOCK_HTML_TAG_RE = /<(?:svg|table|div|p|ul|ol|pre|blockquote|h[1-6])\b/i;
 
 const PURIFY_CONFIG = {
   USE_PROFILES: { html: true, svg: true, mathMl: true },
@@ -40,6 +51,7 @@ const PURIFY_CONFIG = {
     "link",
     "base",
   ],
+  FORBID_ATTR: ["srcset"],
   ADD_TAGS: ["use"],
   ADD_ATTR: ["target", "rel", "loading"],
 };
@@ -48,7 +60,7 @@ let purifyHooksRegistered = false;
 
 export function isSafeMediaUrl(url: string): boolean {
   const trimmed = url.trim();
-  if (!trimmed) return false;
+  if (!trimmed || HAS_CONTROL_CHAR.test(trimmed)) return false;
   if (trimmed.startsWith("//")) return false;
   if (SAFE_HTTP_URL.test(trimmed)) return true;
   if (SAFE_RASTER_DATA_URL.test(trimmed)) return true;
@@ -58,7 +70,7 @@ export function isSafeMediaUrl(url: string): boolean {
 
 function isSafeLinkUrl(url: string): boolean {
   const trimmed = url.trim();
-  if (!trimmed) return false;
+  if (!trimmed || HAS_CONTROL_CHAR.test(trimmed)) return false;
   if (trimmed.startsWith("//")) return false;
   if (trimmed.startsWith("#")) return true;
   if (SAFE_HTTP_URL.test(trimmed) || SAFE_MAILTO_URL.test(trimmed)) return true;
@@ -82,14 +94,25 @@ function ensurePurifyHooks(): void {
       return;
     }
 
-    if (tag === "a" && attr === "href") {
+    if (tag === "a" && (attr === "href" || attr === "xlink:href")) {
       if (!isSafeLinkUrl(val)) {
         data.keepAttr = false;
       }
       return;
     }
 
-    if ((tag === "use" || tag === "image") && (attr === "href" || attr === "xlink:href")) {
+    if (attr === "style") {
+      const insideKatex = typeof node.closest === "function" && node.closest(".katex") !== null;
+      if (UNSAFE_STYLE_RE.test(val) || (!insideKatex && ABSOLUTE_POSITION_RE.test(val))) {
+        data.keepAttr = false;
+      }
+      return;
+    }
+
+    if (
+      (tag === "use" || tag === "image" || tag === "feimage") &&
+      (attr === "href" || attr === "xlink:href")
+    ) {
       if (!SAFE_LOCAL_FRAGMENT.test(val)) {
         data.keepAttr = false;
       }
@@ -99,8 +122,8 @@ function ensurePurifyHooks(): void {
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
     const tag = node.tagName.toLowerCase();
     if (tag === "a") {
-      const href = node.getAttribute("href") ?? "";
-      if (SAFE_HTTP_URL.test(href.trim())) {
+      const href = (node.getAttribute("href") ?? node.getAttribute("xlink:href") ?? "").trim();
+      if (SAFE_HTTP_URL.test(href)) {
         node.setAttribute("target", "_blank");
         node.setAttribute("rel", "noopener noreferrer");
       } else {
@@ -120,15 +143,28 @@ export function sanitizeRichHtml(rawHtml: string): string {
   return DOMPurify.sanitize(rawHtml, PURIFY_CONFIG);
 }
 
-export function hasMermaidBlock(input: string): boolean {
-  return /(^|\r?\n)```mermaid[ \t]*\r?\n/.test(input);
+function createSentinelPrefix(input: string): string {
+  let suffix = 0;
+  let prefix = "ZXRC";
+  while (input.includes(prefix)) {
+    suffix += 1;
+    prefix = `ZXRC${suffix}Q`;
+  }
+  return prefix;
+}
+
+function getCloseFenceRegex(fenceChar: string): RegExp {
+  return fenceChar === "`" ? CLOSE_BACKTICK_FENCE_RE : CLOSE_TILDE_FENCE_RE;
 }
 
 type RawBlock =
   | { kind: "markdown"; text: string }
   | { kind: "mermaid"; code: string };
 
-function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<string, string> } {
+function splitSpecialFences(
+  input: string,
+  sentinel: string
+): { blocks: RawBlock[]; svgMap: Map<string, string> } {
   const lines = input.replace(/\r\n/g, "\n").split("\n");
   const blocks: RawBlock[] = [];
   const svgMap = new Map<string, string>();
@@ -154,7 +190,7 @@ function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<st
 
   for (const line of lines) {
     if (specialKind !== null) {
-      const closeMatch = line.match(/^[ \t]*(`{3,})[ \t]*$/);
+      const closeMatch = line.match(CLOSE_BACKTICK_FENCE_RE);
       if (closeMatch && closeMatch[1].length >= specialFenceLen) {
         if (specialKind === "mermaid") {
           const code = specialLines.join("\n").trim();
@@ -164,7 +200,7 @@ function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<st
         } else {
           const svgRaw = specialLines.join("\n").trim();
           if (svgRaw.length > 0) {
-            const token = `ZXRCSVG${svgCounter}XZ`;
+            const token = `${sentinel}SVG${svgCounter}XZ`;
             svgCounter += 1;
             svgMap.set(token, `<div class="rc-svg-wrap">${svgRaw}</div>`);
             mdLines.push("", token, "");
@@ -181,9 +217,7 @@ function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<st
 
     if (inOtherFence) {
       mdLines.push(line);
-      const closeMatch = line.match(
-        otherFenceChar === "`" ? /^[ \t]*(`{3,})[ \t]*$/ : /^[ \t]*(~{3,})[ \t]*$/
-      );
+      const closeMatch = line.match(getCloseFenceRegex(otherFenceChar));
       if (closeMatch && closeMatch[1].length >= otherFenceLen) {
         inOtherFence = false;
         otherFenceChar = "";
@@ -192,7 +226,7 @@ function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<st
       continue;
     }
 
-    const fenceOpen = line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*([^\s`~]*)[ \t]*$/);
+    const fenceOpen = line.match(OPEN_FENCE_RE);
     if (fenceOpen) {
       const marker = fenceOpen[1];
       const lang = fenceOpen[2].toLowerCase();
@@ -224,7 +258,10 @@ function splitSpecialFences(input: string): { blocks: RawBlock[]; svgMap: Map<st
   return { blocks, svgMap };
 }
 
-function protectCodeRegions(text: string): { text: string; codeMap: Map<string, string> } {
+function protectCodeRegions(
+  text: string,
+  sentinel: string
+): { text: string; codeMap: Map<string, string> } {
   const codeMap = new Map<string, string>();
   let counter = 0;
   let out = "";
@@ -232,39 +269,40 @@ function protectCodeRegions(text: string): { text: string; codeMap: Map<string, 
   const len = text.length;
 
   while (i < len) {
-    // Check fenced code block at start of line
+    // Check fenced code block at start of line (slice only current line to stay O(N))
     const atLineStart = i === 0 || text[i - 1] === "\n";
     if (atLineStart) {
-      const rest = text.slice(i);
-      const fenceMatch = rest.match(/^[ \t]*(`{3,}|~{3,})[^\n]*\n/);
-      if (fenceMatch) {
-        const marker = fenceMatch[1];
-        const fenceChar = marker[0];
-        const fenceLen = marker.length;
-        let searchPos = i + fenceMatch[0].length;
-        let endPos = len;
+      const firstNl = text.indexOf("\n", i);
+      if (firstNl !== -1) {
+        const openingLine = text.slice(i, firstNl);
+        const fenceMatch = openingLine.match(CODE_FENCE_LINE_RE);
+        if (fenceMatch) {
+          const marker = fenceMatch[1];
+          const closeRe = getCloseFenceRegex(marker[0]);
+          const fenceLen = marker.length;
+          let searchPos = firstNl + 1;
+          let endPos = len;
 
-        while (searchPos < len) {
-          const nextNl = text.indexOf("\n", searchPos);
-          const lineEnd = nextNl === -1 ? len : nextNl;
-          const line = text.slice(searchPos, lineEnd);
-          const closeRe =
-            fenceChar === "`" ? /^[ \t]*(`{3,})[ \t]*$/ : /^[ \t]*(~{3,})[ \t]*$/;
-          const closeMatch = line.match(closeRe);
-          if (closeMatch && closeMatch[1].length >= fenceLen) {
-            endPos = nextNl === -1 ? len : nextNl + 1;
-            break;
+          while (searchPos < len) {
+            const nextNl = text.indexOf("\n", searchPos);
+            const lineEnd = nextNl === -1 ? len : nextNl;
+            const line = text.slice(searchPos, lineEnd);
+            const closeMatch = line.match(closeRe);
+            if (closeMatch && closeMatch[1].length >= fenceLen) {
+              endPos = nextNl === -1 ? len : nextNl + 1;
+              break;
+            }
+            if (nextNl === -1) break;
+            searchPos = nextNl + 1;
           }
-          if (nextNl === -1) break;
-          searchPos = nextNl + 1;
-        }
 
-        const token = `ZXRCCODE${counter}XZ`;
-        counter += 1;
-        codeMap.set(token, text.slice(i, endPos));
-        out += token;
-        i = endPos;
-        continue;
+          const token = `${sentinel}CODE${counter}XZ`;
+          counter += 1;
+          codeMap.set(token, text.slice(i, endPos));
+          out += token;
+          i = endPos;
+          continue;
+        }
       }
     }
 
@@ -290,13 +328,17 @@ function protectCodeRegions(text: string): { text: string; codeMap: Map<string, 
       }
       if (found !== -1) {
         const endPos = found + ticks;
-        const token = `ZXRCCODE${counter}XZ`;
+        const token = `${sentinel}CODE${counter}XZ`;
         counter += 1;
         codeMap.set(token, text.slice(i, endPos));
         out += token;
         i = endPos;
         continue;
       }
+      // Unmatched backtick run: emit the entire run verbatim so shorter runs inside don't pair
+      out += closer;
+      i += ticks;
+      continue;
     }
 
     out += text[i];
@@ -312,13 +354,19 @@ function renderLatex(expr: string, displayMode: boolean): string {
       displayMode,
       throwOnError: false,
       strict: "ignore",
+      trust: false,
+      maxExpand: 200,
+      maxSize: 100,
     });
   } catch {
     return expr;
   }
 }
 
-function extractAndRenderMath(text: string): {
+function extractAndRenderMath(
+  text: string,
+  sentinel: string
+): {
   text: string;
   mathMap: Map<string, string>;
   hasDisplayMath: boolean;
@@ -332,16 +380,23 @@ function extractAndRenderMath(text: string): {
 
   const pushMath = (expr: string, displayMode: boolean) => {
     if (displayMode) hasDisplayMath = true;
-    const token = `ZXRCMATH${counter}XZ`;
+    const token = `${sentinel}MATH${counter}XZ`;
     counter += 1;
     mathMap.set(token, renderLatex(expr, displayMode));
     out += token;
   };
 
   while (i < len) {
-    // Escaped delimiter: preserve as-is (e.g. \$100)
+    // Escaped delimiter: preserve as-is (e.g. \$100 or \\ before a delimiter)
     if (text[i] === "\\" && i + 1 < len) {
       const next = text[i + 1];
+
+      // Escaped backslash: emit both so \\$x$ still opens math and \\[ stays literal
+      if (next === "\\") {
+        out += "\\\\";
+        i += 2;
+        continue;
+      }
 
       // Display math \[ ... \]
       if (next === "[") {
@@ -441,15 +496,34 @@ function extractAndRenderMath(text: string): {
   return { text: out, mathMap, hasDisplayMath };
 }
 
-function containsBlockConstruct(markdown: string, hasDisplayMath: boolean): boolean {
+function containsBlockConstruct(
+  markdown: string,
+  hasDisplayMath: boolean,
+  sentinel: string
+): boolean {
   if (hasDisplayMath) return true;
   if (/\n[ \t]*\n/.test(markdown)) return true;
   if (/(^|\n)[ \t]*(?:```|~~~)/.test(markdown)) return true;
-  if (/(^|\n)[ \t]*(?:#{1,6} |[-*+] |\d+\. |> |---+$|\*\*\*+$)/.test(markdown)) return true;
-  if (/(^|\n)\|?[^\n]*\|[^\n]*\n\|?[ \t:|-]*-{3,}[ \t:|-]*(\n|$)/.test(markdown)) return true;
-  if (/ZXRCSVG\d+XZ/.test(markdown)) return true;
-  if (/<(?:svg|table|div|p|ul|ol|pre|blockquote|h[1-6])\b/i.test(markdown)) return true;
+  if (BLOCK_CONSTRUCT_RE.test(markdown)) return true;
+  if (TABLE_CONSTRUCT_RE.test(markdown)) return true;
+  if (markdown.includes(`${sentinel}SVG`)) return true;
+  if (BLOCK_HTML_TAG_RE.test(markdown)) return true;
   return false;
+}
+
+function replacePlaceholders(
+  source: string,
+  replacements: ReadonlyMap<string, string>,
+  unwrapParagraph = false
+): string {
+  let out = source;
+  for (const [token, replacement] of replacements.entries()) {
+    if (unwrapParagraph) {
+      out = out.replace(`<p>${token}</p>`, () => replacement);
+    }
+    out = out.replace(token, () => replacement);
+  }
+  return out;
 }
 
 function wrapTablesInHtml(html: string): string {
@@ -474,31 +548,27 @@ function wrapTablesInHtml(html: string): string {
 
 function renderMarkdownChunk(
   markdown: string,
-  svgMap: Map<string, string>,
-  inline: boolean
+  svgMap: ReadonlyMap<string, string>,
+  inline: boolean,
+  sentinel: string
 ): string {
-  const { text: codeProtected, codeMap } = protectCodeRegions(markdown);
-  const { text: mathProtected, mathMap, hasDisplayMath } = extractAndRenderMath(codeProtected);
+  const { text: codeProtected, codeMap } = protectCodeRegions(markdown, sentinel);
+  const { text: mathProtected, mathMap, hasDisplayMath } = extractAndRenderMath(
+    codeProtected,
+    sentinel
+  );
 
   // Restore code spans/blocks before marked parses them
-  let restoredForMarked = mathProtected;
-  for (const [token, rawCode] of codeMap.entries()) {
-    restoredForMarked = restoredForMarked.replace(token, () => rawCode);
-  }
+  const restoredForMarked = replacePlaceholders(mathProtected, codeMap);
 
-  const useInlineParser = inline && !containsBlockConstruct(restoredForMarked, hasDisplayMath);
+  const useInlineParser =
+    inline && !containsBlockConstruct(restoredForMarked, hasDisplayMath, sentinel);
   const parsed = useInlineParser
     ? (marked.parseInline(restoredForMarked, { gfm: true, breaks: false, async: false }) as string)
     : (marked.parse(restoredForMarked, { gfm: true, breaks: false, async: false }) as string);
 
-  let restoredHtml = parsed;
-  for (const [token, mathHtml] of mathMap.entries()) {
-    restoredHtml = restoredHtml.replace(token, () => mathHtml);
-  }
-  for (const [token, svgHtml] of svgMap.entries()) {
-    restoredHtml = restoredHtml.replace(`<p>${token}</p>`, () => svgHtml);
-    restoredHtml = restoredHtml.replace(token, () => svgHtml);
-  }
+  const withMath = replacePlaceholders(parsed, mathMap);
+  const restoredHtml = replacePlaceholders(withMath, svgMap, true);
 
   const sanitized = sanitizeRichHtml(restoredHtml);
   return wrapTablesInHtml(sanitized).trim();
@@ -511,14 +581,15 @@ export function parseRichContent(
   if (!input || !input.trim()) return [];
 
   const inline = options?.inline ?? false;
-  const { blocks, svgMap } = splitSpecialFences(input);
+  const sentinel = createSentinelPrefix(input);
+  const { blocks, svgMap } = splitSpecialFences(input, sentinel);
   const segments: RichContentSegment[] = [];
 
   for (const block of blocks) {
     if (block.kind === "mermaid") {
       segments.push({ kind: "mermaid", code: block.code });
     } else {
-      const html = renderMarkdownChunk(block.text, svgMap, inline && blocks.length === 1);
+      const html = renderMarkdownChunk(block.text, svgMap, inline && blocks.length === 1, sentinel);
       if (html.length > 0) {
         segments.push({ kind: "html", html });
       }

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
-  hasMermaidBlock,
   isSafeMediaUrl,
   parseRichContent,
   sanitizeRichHtml,
@@ -19,30 +18,18 @@ describe("isSafeMediaUrl", () => {
     expect(isSafeMediaUrl("data:image/webp;base64,UklGR")).toBe(true);
   });
 
-  it("rejects javascript, vbscript, protocol-relative, html, and svg data URLs", () => {
+  it("rejects javascript, vbscript, protocol-relative, html, svg data URLs, and control-char obfuscation", () => {
     expect(isSafeMediaUrl("")).toBe(false);
     expect(isSafeMediaUrl("   ")).toBe(false);
     expect(isSafeMediaUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeMediaUrl("  JaVaScRiPt:alert(1)")).toBe(false);
+    expect(isSafeMediaUrl("java\tscript:alert(1)")).toBe(false);
+    expect(isSafeMediaUrl("da\tta:image/svg+xml;base64,PHN2Zy8+")).toBe(false);
     expect(isSafeMediaUrl("vbscript:msgbox(1)")).toBe(false);
     expect(isSafeMediaUrl("//evil.example/img.png")).toBe(false);
     expect(isSafeMediaUrl("data:text/html,<script>alert(1)</script>")).toBe(false);
     expect(isSafeMediaUrl("data:image/svg+xml;base64,PHN2Zy8+")).toBe(false);
     expect(isSafeMediaUrl("data:image/svg+xml,<svg onload=alert(1)>")).toBe(false);
-  });
-});
-
-describe("hasMermaidBlock", () => {
-  it("detects fenced mermaid blocks", () => {
-    expect(hasMermaidBlock("```mermaid\ngraph TD\nA-->B\n```")).toBe(true);
-    expect(hasMermaidBlock("Text\n\n```mermaid\r\nsequenceDiagram\r\nA->>B: Hi\r\n```")).toBe(
-      true
-    );
-  });
-
-  it("ignores inline mentions of mermaid", () => {
-    expect(hasMermaidBlock("Use `mermaid` syntax here")).toBe(false);
-    expect(hasMermaidBlock("Plain text question")).toBe(false);
   });
 });
 
@@ -136,6 +123,26 @@ describe("parseRichContent — LaTeX and mhchem chemistry", () => {
       expect(segments[0].html).not.toContain("katex");
       expect(segments[0].html).toContain("<code>$x^2$</code>");
       expect(segments[0].html).toContain("$HOME $USER");
+    }
+  });
+
+  it("handles unmatched double backticks and escaped backslashes before math delimiters", () => {
+    const backtickSegments = parseRichContent("Unmatched ``$x^2$` stays math.");
+    expect(backtickSegments).toHaveLength(1);
+    if (backtickSegments[0].kind === "html") {
+      expect(backtickSegments[0].html).toContain("katex");
+    }
+
+    const escapedSlashMath = parseRichContent("Đường dẫn \\\\$x + 1$ vẫn hiện công thức.");
+    expect(escapedSlashMath).toHaveLength(1);
+    if (escapedSlashMath[0].kind === "html") {
+      expect(escapedSlashMath[0].html).toContain("katex");
+    }
+
+    const escapedSlashBracket = parseRichContent("Ký hiệu \\\\[không phải công thức\\\\]");
+    expect(escapedSlashBracket).toHaveLength(1);
+    if (escapedSlashBracket[0].kind === "html") {
+      expect(escapedSlashBracket[0].html).not.toContain("katex");
     }
   });
 
@@ -271,5 +278,47 @@ describe("XSS sanitization", () => {
     );
     expect(cleaned).toContain("<use");
     expect(cleaned).toContain('href="#dot"');
+  });
+
+  it("strips srcset on images and validates SVG xlink:href on links and feImage", () => {
+    const imgCleaned = sanitizeRichHtml(
+      `<img src="./tests/assets/ok.png" srcset="data:image/svg+xml;base64,PHN2Zy8+ 1x" />`
+    );
+    expect(imgCleaned).toContain('src="./tests/assets/ok.png"');
+    expect(imgCleaned.toLowerCase()).not.toContain("srcset");
+    expect(imgCleaned.toLowerCase()).not.toContain("data:image/svg+xml");
+
+    const svgLinkCleaned = sanitizeRichHtml(
+      `<svg viewBox="0 0 20 20"><a xlink:href="//evil.example/phish"><text>Go</text></a></svg>`
+    );
+    expect(svgLinkCleaned.toLowerCase()).not.toContain("evil.example");
+  });
+
+  it("strips dangerous inline CSS styles while preserving KaTeX math layout styles", () => {
+    const cssAttack = sanitizeRichHtml(
+      `<div style="background-image:url(https://evil.example/track.png);position:fixed;inset:0">Trap</div><span style="position:absolute;top:0">Abs</span>`
+    );
+    expect(cssAttack.toLowerCase()).not.toContain("evil.example");
+    expect(cssAttack.toLowerCase()).not.toContain("position:fixed");
+    expect(cssAttack.toLowerCase()).not.toContain("position:absolute");
+
+    const mathSegments = parseRichContent("$$\\frac{\\sqrt{x^2 + 1}}{2}$$");
+    expect(mathSegments).toHaveLength(1);
+    if (mathSegments[0].kind === "html") {
+      expect(mathSegments[0].html).toContain("katex-display");
+      expect(mathSegments[0].html).toContain("style=");
+    }
+  });
+
+  it("prevents literal sentinel text from colliding with math or SVG placeholders", () => {
+    const segments = parseRichContent(
+      "Chuỗi ZXRCMATH0XZ và ZXRCSVG0XZ xuất hiện trước $x^2 + 1$."
+    );
+    expect(segments).toHaveLength(1);
+    if (segments[0].kind === "html") {
+      expect(segments[0].html).toContain("ZXRCMATH0XZ");
+      expect(segments[0].html).toContain("ZXRCSVG0XZ");
+      expect(segments[0].html).toContain("katex");
+    }
   });
 });

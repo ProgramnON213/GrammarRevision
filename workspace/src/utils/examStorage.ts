@@ -7,7 +7,7 @@ import type {
   GradedTrueFalseStatement,
   StudentAnswer,
 } from "@/utils/examSession";
-import { normalizeQuestion } from "@/utils/questionValidation";
+import { isPlainObject, normalizeQuestion } from "@/utils/questionValidation";
 
 const EXAM_STORAGE_PREFIX = "azota-exam-v2:";
 
@@ -45,16 +45,16 @@ const VALID_GRADED_STATUSES: ReadonlySet<string> = new Set([
   "unanswered",
 ]);
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isValidIsoDate(value: unknown): value is string {
   return typeof value === "string" && !Number.isNaN(Date.parse(value));
 }
 
 function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
 function isNonNegativeFiniteNumber(value: unknown): value is number {
@@ -315,10 +315,10 @@ function parseSubmittedRecord(
     !isValidIsoDate(r.submittedAt) ||
     (r.submitReason !== "manual" && r.submitReason !== "timeout") ||
     !isNonNegativeFiniteNumber(r.durationSeconds) ||
-    !isNonNegativeFiniteNumber(r.totalQuestions) ||
-    !isNonNegativeFiniteNumber(r.answeredCount) ||
-    !isNonNegativeFiniteNumber(r.correctCount) ||
-    !isNonNegativeFiniteNumber(r.partialCount) ||
+    !isNonNegativeInt(r.totalQuestions) ||
+    !isNonNegativeInt(r.answeredCount) ||
+    !isNonNegativeInt(r.correctCount) ||
+    !isNonNegativeInt(r.partialCount) ||
     !isNonNegativeFiniteNumber(r.earnedPoints) ||
     !isNonNegativeFiniteNumber(r.totalPoints) ||
     !isNonNegativeFiniteNumber(r.scoreOutOf10) ||
@@ -331,7 +331,9 @@ function parseSubmittedRecord(
   }
 
   const items = parseGradedItems(r.items);
-  if (!items || items.length !== expectedQuestions.length) return null;
+  if (!items || items.length !== expectedQuestions.length || r.totalQuestions !== items.length) {
+    return null;
+  }
 
   const expectedSet = new Set(expectedQuestions.map((q) => q.id));
   const seenItemIds = new Set<string>();
