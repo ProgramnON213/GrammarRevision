@@ -1,20 +1,26 @@
-import type { Question, QuestionId } from "@/types/grammar";
+import type { ParsedQuestion, Question, QuestionId } from "@/types/grammar";
 import type { TestToken } from "@/types/test";
-import type { ExamResult, GradedQuestion } from "@/utils/examSession";
-import { validateQuestion } from "@/utils/questionValidation";
+import type {
+  ExamResult,
+  GradedItemStatus,
+  GradedQuestion,
+  GradedTrueFalseStatement,
+  StudentAnswer,
+} from "@/utils/examSession";
+import { normalizeQuestion } from "@/utils/questionValidation";
 
-const EXAM_STORAGE_PREFIX = "azota-exam-v1:";
+const EXAM_STORAGE_PREFIX = "azota-exam-v2:";
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export type ExamDraftRecord = {
-  version: 1;
+  version: 2;
   status: "in_progress";
   token: TestToken;
   studentName: string;
   questionOrder: QuestionId[];
   optionOrders: Record<QuestionId, string[]>;
-  answers: Record<QuestionId, string>;
+  answers: Record<QuestionId, StudentAnswer>;
   flaggedIds: QuestionId[];
   currentIndex: number;
   startedAt: string;
@@ -23,7 +29,7 @@ export type ExamDraftRecord = {
 };
 
 export type ExamSubmittedRecord = {
-  version: 1;
+  version: 2;
   status: "submitted";
   token: TestToken;
   result: ExamResult;
@@ -31,6 +37,13 @@ export type ExamSubmittedRecord = {
 };
 
 export type StoredExamState = ExamDraftRecord | ExamSubmittedRecord;
+
+const VALID_GRADED_STATUSES: ReadonlySet<string> = new Set([
+  "correct",
+  "partial",
+  "incorrect",
+  "unanswered",
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,6 +55,10 @@ function isValidIsoDate(value: unknown): value is string {
 
 function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
+
+function isNonNegativeFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function getDefaultStorage(): StorageLike | null {
@@ -69,20 +86,58 @@ function hasSameOptions(actual: readonly string[], expected: readonly string[]):
   return true;
 }
 
+function sanitizeStudentAnswer(raw: unknown, question: Question): StudentAnswer | null {
+  if (!isPlainObject(raw) || raw.type !== question.type) return null;
+
+  if (question.type === "mcq") {
+    if (typeof raw.selected !== "string" || !question.options.includes(raw.selected)) {
+      return null;
+    }
+    return { type: "mcq", selected: raw.selected };
+  }
+
+  if (question.type === "multi_select") {
+    if (!Array.isArray(raw.selected)) return null;
+    const validOptions = new Set(question.options);
+    const seen = new Set<string>();
+    const selected: string[] = [];
+    for (const item of raw.selected) {
+      if (typeof item === "string" && validOptions.has(item) && !seen.has(item)) {
+        seen.add(item);
+        selected.push(item);
+      }
+    }
+    return selected.length > 0 ? { type: "multi_select", selected } : null;
+  }
+
+  if (!isPlainObject(raw.responses)) return null;
+  const validStmtIds = new Set(question.statements.map((s) => s.id));
+  const responses: Record<string, boolean> = {};
+  let count = 0;
+  for (const [stmtId, val] of Object.entries(raw.responses)) {
+    if (validStmtIds.has(stmtId) && typeof val === "boolean") {
+      responses[stmtId] = val;
+      count += 1;
+    }
+  }
+  return count > 0 ? { type: "true_false", responses } : null;
+}
+
 function parseDraftRecord(
   raw: Record<string, unknown>,
   token: TestToken,
-  expectedQuestionIds: readonly QuestionId[],
-  expectedOptions?: Readonly<Record<QuestionId, readonly string[]>>
+  expectedQuestions: readonly ParsedQuestion[]
 ): ExamDraftRecord | null {
   if (!Array.isArray(raw.questionOrder)) return null;
-  if (raw.questionOrder.length !== expectedQuestionIds.length) return null;
+  if (raw.questionOrder.length !== expectedQuestions.length) return null;
 
-  const expectedSet = new Set(expectedQuestionIds);
+  const questionById = new Map<QuestionId, Question>(
+    expectedQuestions.map((pq) => [pq.id, pq.question])
+  );
   const seenOrder = new Set<string>();
   const questionOrder: QuestionId[] = [];
   for (const id of raw.questionOrder) {
-    if (typeof id !== "string" || !expectedSet.has(id) || seenOrder.has(id)) {
+    if (typeof id !== "string" || !questionById.has(id) || seenOrder.has(id)) {
       return null;
     }
     seenOrder.add(id);
@@ -92,43 +147,54 @@ function parseDraftRecord(
   if (!isPlainObject(raw.optionOrders)) return null;
   const optionOrders: Record<QuestionId, string[]> = {};
   for (const id of questionOrder) {
+    const question = questionById.get(id)!;
+    if (question.type === "true_false") continue;
+
     const opts = raw.optionOrders[id];
-    if (!Array.isArray(opts) || opts.length < 2 || !opts.every((o) => typeof o === "string")) {
+    if (!Array.isArray(opts) || !opts.every((o) => typeof o === "string")) {
       return null;
     }
-    const targetOptions = expectedOptions?.[id];
-    if (targetOptions && !hasSameOptions(opts, targetOptions)) {
+    if (!hasSameOptions(opts, question.options)) {
       return null;
     }
     optionOrders[id] = opts;
   }
 
   if (!isPlainObject(raw.answers)) return null;
-  const answers: Record<QuestionId, string> = {};
+  const answers: Record<QuestionId, StudentAnswer> = {};
   for (const [key, val] of Object.entries(raw.answers)) {
-    if (expectedSet.has(key) && typeof val === "string" && optionOrders[key]?.includes(val)) {
-      answers[key] = val;
+    const question = questionById.get(key);
+    if (!question) continue;
+    const sanitized = sanitizeStudentAnswer(val, question);
+    if (sanitized) {
+      answers[key] = sanitized;
     }
   }
 
   if (!Array.isArray(raw.flaggedIds)) return null;
-  const flaggedIds = raw.flaggedIds.filter(
-    (id): id is string => typeof id === "string" && expectedSet.has(id)
-  );
+  const flaggedSeen = new Set<string>();
+  const flaggedIds: QuestionId[] = [];
+  for (const id of raw.flaggedIds) {
+    if (typeof id === "string" && questionById.has(id) && !flaggedSeen.has(id)) {
+      flaggedSeen.add(id);
+      flaggedIds.push(id);
+    }
+  }
 
   if (!isValidIsoDate(raw.startedAt)) return null;
   const endsAt = raw.endsAt === null ? null : isValidIsoDate(raw.endsAt) ? raw.endsAt : undefined;
   if (endsAt === undefined) return null;
 
-  const rawIndex = typeof raw.currentIndex === "number" && Number.isInteger(raw.currentIndex)
-    ? raw.currentIndex
-    : 0;
+  const rawIndex =
+    typeof raw.currentIndex === "number" && Number.isInteger(raw.currentIndex)
+      ? raw.currentIndex
+      : 0;
   const currentIndex = Math.min(Math.max(0, rawIndex), Math.max(0, questionOrder.length - 1));
   const studentName = typeof raw.studentName === "string" ? raw.studentName : "";
   const attemptCount = isPositiveInt(raw.attemptCount) ? raw.attemptCount : 1;
 
   return {
-    version: 1,
+    version: 2,
     status: "in_progress",
     token,
     studentName,
@@ -143,8 +209,37 @@ function parseDraftRecord(
   };
 }
 
-function isNonNegativeFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+function parseStatementResults(
+  rawStatements: unknown,
+  expectedCount: number
+): GradedTrueFalseStatement[] | null {
+  if (!Array.isArray(rawStatements) || rawStatements.length !== expectedCount) {
+    return null;
+  }
+
+  const parsed: GradedTrueFalseStatement[] = [];
+  for (const rawStmt of rawStatements) {
+    if (!isPlainObject(rawStmt)) return null;
+    if (typeof rawStmt.id !== "string" || rawStmt.id.length === 0) return null;
+    if (typeof rawStmt.text !== "string") return null;
+    if (rawStmt.chosen !== null && typeof rawStmt.chosen !== "boolean") return null;
+    if (typeof rawStmt.expected !== "boolean") return null;
+    if (typeof rawStmt.correct !== "boolean") return null;
+    if (rawStmt.explanation !== undefined && typeof rawStmt.explanation !== "string") {
+      return null;
+    }
+
+    parsed.push({
+      id: rawStmt.id,
+      text: rawStmt.text,
+      chosen: rawStmt.chosen,
+      expected: rawStmt.expected,
+      correct: rawStmt.correct,
+      ...(rawStmt.explanation !== undefined ? { explanation: rawStmt.explanation } : {}),
+    });
+  }
+
+  return parsed;
 }
 
 function parseGradedItems(rawItems: unknown): GradedQuestion[] | null {
@@ -154,15 +249,50 @@ function parseGradedItems(rawItems: unknown): GradedQuestion[] | null {
   for (const rawItem of rawItems) {
     if (!isPlainObject(rawItem)) return null;
     if (typeof rawItem.questionId !== "string" || rawItem.questionId.length === 0) return null;
-    if (rawItem.chosen !== null && typeof rawItem.chosen !== "string") return null;
+    if (typeof rawItem.status !== "string" || !VALID_GRADED_STATUSES.has(rawItem.status)) {
+      return null;
+    }
     if (typeof rawItem.correct !== "boolean") return null;
-    if (validateQuestion(rawItem.question) !== null) return null;
+    if (
+      !isNonNegativeFiniteNumber(rawItem.earnedPoints) ||
+      !isNonNegativeFiniteNumber(rawItem.maxPoints) ||
+      rawItem.maxPoints <= 0 ||
+      rawItem.earnedPoints > rawItem.maxPoints
+    ) {
+      return null;
+    }
+
+    const normalized = normalizeQuestion(rawItem.question);
+    if (!normalized.ok) return null;
+    const question = normalized.question;
+
+    let answer: StudentAnswer | null = null;
+    if (rawItem.answer !== null) {
+      answer = sanitizeStudentAnswer(rawItem.answer, question);
+      if (!answer) return null;
+    }
+
+    let statementResults: GradedTrueFalseStatement[] | undefined;
+    if (question.type === "true_false") {
+      const parsedStmts = parseStatementResults(
+        rawItem.statementResults,
+        question.statements.length
+      );
+      if (!parsedStmts) return null;
+      statementResults = parsedStmts;
+    } else if (rawItem.statementResults !== undefined) {
+      return null;
+    }
 
     items.push({
       questionId: rawItem.questionId,
-      question: rawItem.question as Question,
-      chosen: rawItem.chosen,
+      question,
+      answer,
+      status: rawItem.status as GradedItemStatus,
       correct: rawItem.correct,
+      earnedPoints: rawItem.earnedPoints,
+      maxPoints: rawItem.maxPoints,
+      ...(statementResults ? { statementResults } : {}),
     });
   }
 
@@ -172,13 +302,14 @@ function parseGradedItems(rawItems: unknown): GradedQuestion[] | null {
 function parseSubmittedRecord(
   raw: Record<string, unknown>,
   token: TestToken,
-  expectedQuestionIds: readonly QuestionId[]
+  expectedQuestions: readonly ParsedQuestion[]
 ): ExamSubmittedRecord | null {
   if (!isPlainObject(raw.result)) return null;
   const r = raw.result;
   if (
     r.token !== token ||
     typeof r.testTitle !== "string" ||
+    typeof r.testSubject !== "string" ||
     typeof r.studentName !== "string" ||
     !isValidIsoDate(r.startedAt) ||
     !isValidIsoDate(r.submittedAt) ||
@@ -187,16 +318,22 @@ function parseSubmittedRecord(
     !isNonNegativeFiniteNumber(r.totalQuestions) ||
     !isNonNegativeFiniteNumber(r.answeredCount) ||
     !isNonNegativeFiniteNumber(r.correctCount) ||
+    !isNonNegativeFiniteNumber(r.partialCount) ||
+    !isNonNegativeFiniteNumber(r.earnedPoints) ||
+    !isNonNegativeFiniteNumber(r.totalPoints) ||
     !isNonNegativeFiniteNumber(r.scoreOutOf10) ||
-    r.scoreOutOf10 > 10
+    r.scoreOutOf10 > 10 ||
+    r.earnedPoints > r.totalPoints ||
+    r.answeredCount > r.totalQuestions ||
+    r.correctCount + r.partialCount > r.totalQuestions
   ) {
     return null;
   }
 
   const items = parseGradedItems(r.items);
-  if (!items || items.length !== expectedQuestionIds.length) return null;
+  if (!items || items.length !== expectedQuestions.length) return null;
 
-  const expectedSet = new Set(expectedQuestionIds);
+  const expectedSet = new Set(expectedQuestions.map((q) => q.id));
   const seenItemIds = new Set<string>();
   for (const item of items) {
     if (!expectedSet.has(item.questionId) || seenItemIds.has(item.questionId)) {
@@ -210,6 +347,7 @@ function parseSubmittedRecord(
   const result: ExamResult = {
     token,
     testTitle: r.testTitle,
+    testSubject: r.testSubject,
     studentName: r.studentName,
     startedAt: r.startedAt,
     submittedAt: r.submittedAt,
@@ -218,12 +356,15 @@ function parseSubmittedRecord(
     totalQuestions: r.totalQuestions,
     answeredCount: r.answeredCount,
     correctCount: r.correctCount,
+    partialCount: r.partialCount,
+    earnedPoints: r.earnedPoints,
+    totalPoints: r.totalPoints,
     scoreOutOf10: r.scoreOutOf10,
     items,
   };
 
   return {
-    version: 1,
+    version: 2,
     status: "submitted",
     token,
     result,
@@ -233,9 +374,8 @@ function parseSubmittedRecord(
 
 export function loadStoredExam(
   token: TestToken,
-  expectedQuestionIds: readonly QuestionId[],
-  storage: StorageLike | null = getDefaultStorage(),
-  expectedOptions?: Readonly<Record<QuestionId, readonly string[]>>
+  expectedQuestions: readonly ParsedQuestion[],
+  storage: StorageLike | null = getDefaultStorage()
 ): StoredExamState | null {
   if (!storage) return null;
   let rawText: string | null;
@@ -254,16 +394,16 @@ export function loadStoredExam(
     return null;
   }
 
-  if (!isPlainObject(parsed) || parsed.version !== 1 || parsed.token !== token) {
+  if (!isPlainObject(parsed) || parsed.version !== 2 || parsed.token !== token) {
     return null;
   }
 
   if (parsed.status === "in_progress") {
-    return parseDraftRecord(parsed, token, expectedQuestionIds, expectedOptions);
+    return parseDraftRecord(parsed, token, expectedQuestions);
   }
 
   if (parsed.status === "submitted") {
-    return parseSubmittedRecord(parsed, token, expectedQuestionIds);
+    return parseSubmittedRecord(parsed, token, expectedQuestions);
   }
 
   return null;

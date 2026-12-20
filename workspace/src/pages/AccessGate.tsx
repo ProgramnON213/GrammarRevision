@@ -13,7 +13,7 @@ export default function AccessGate() {
     event.preventDefault();
     const token = extractTokenFromInput(input);
     if (!token) {
-      setError("Enter a valid test code or paste the full test link from your teacher.");
+      setError("Vui lòng nhập mã đề hợp lệ hoặc dán đúng đường dẫn bài thi từ giáo viên.");
       return;
     }
     setError(null);
@@ -28,11 +28,11 @@ export default function AccessGate() {
         </div>
 
         <h1 className="mt-5 font-[Fraunces] text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
-          Open your test
+          Mở bài kiểm tra
         </h1>
         <p className="mt-2 text-sm text-[color:var(--muted)]">
-          Paste the test link or enter the code shared by your teacher. Each link opens a single
-          assigned test.
+          Dán đường dẫn bài thi hoặc nhập mã đề do giáo viên cung cấp. Mỗi liên kết mở một bài
+          kiểm tra riêng biệt.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -41,7 +41,7 @@ export default function AccessGate() {
               htmlFor="test-code-input"
               className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
             >
-              Test link or code
+              Đường dẫn hoặc mã đề
             </label>
             <input
               id="test-code-input"
@@ -51,7 +51,7 @@ export default function AccessGate() {
                 setInput(event.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Paste link or enter test code..."
+              placeholder="Dán liên kết hoặc nhập mã đề..."
               autoComplete="off"
               spellCheck={false}
               aria-invalid={error ? "true" : "false"}
@@ -70,7 +70,7 @@ export default function AccessGate() {
           </div>
 
           <Button type="submit" className="w-full py-2.5">
-            <span>Open test</span>
+            <span>Mở bài thi</span>
             <ArrowRight size={16} aria-hidden="true" />
           </Button>
         </form>

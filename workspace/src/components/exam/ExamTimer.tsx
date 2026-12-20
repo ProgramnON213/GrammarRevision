@@ -30,7 +30,7 @@ export default function ExamTimer({ endsAt, onExpire }: ExamTimerProps) {
   return (
     <div
       aria-live="off"
-      aria-label={`Time remaining ${formatted}`}
+      aria-label={`Thời gian còn lại ${formatted}`}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-semibold ring-1",
         isLowTime

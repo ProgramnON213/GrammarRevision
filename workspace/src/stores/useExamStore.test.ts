@@ -15,7 +15,7 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-function createSamplePayload(overrides?: Record<string, unknown>) {
+function createSampleV1Payload(overrides?: Record<string, unknown>) {
   return {
     version: 1,
     token: "sample-past-simple",
@@ -51,6 +51,64 @@ function createSamplePayload(overrides?: Record<string, unknown>) {
   };
 }
 
+function createSampleV2MixedPayload(overrides?: Record<string, unknown>) {
+  return {
+    version: 2,
+    token: "sample-multi-subject",
+    title: "Đề tổng hợp V2",
+    subject: "Tổng hợp",
+    description: "Đề gồm 3 dạng câu hỏi",
+    settings: {
+      timeLimitMinutes: 15,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+      showExplanations: true,
+      allowRetake: true,
+      requireStudentName: false,
+      ...(overrides ?? {}),
+    },
+    questions: [
+      {
+        type: "mcq",
+        subject: "Toán",
+        category: "Hàm số",
+        subcategory: "Cực trị",
+        points: 0.5,
+        question: "Cực đại bằng?",
+        options: ["1", "4"],
+        correctAnswer: "4",
+        explanation: "Bằng 4.",
+      },
+      {
+        type: "multi_select",
+        subject: "Toán",
+        category: "Số học",
+        subcategory: "Số nguyên tố",
+        points: 0.5,
+        question: "Chọn số nguyên tố:",
+        options: ["2", "4", "7"],
+        correctAnswers: ["2", "7"],
+        explanation: "2 và 7.",
+      },
+      {
+        type: "true_false",
+        subject: "Hóa học",
+        category: "Vô cơ",
+        subcategory: "pH",
+        points: 1,
+        question: "Xét các mệnh đề:",
+        statements: [
+          { id: "a", text: "HCl là axit.", correct: true },
+          { id: "b", text: "NaCl là bazơ.", correct: false },
+          { id: "c", text: "NaOH là bazơ.", correct: true },
+          { id: "d", text: "Nước có pH = 1.", correct: false },
+        ],
+        explanation: "Kiến thức cơ bản.",
+      },
+    ],
+  };
+}
+
 function createFetchMock(payload: unknown, status = 200) {
   return vi.fn().mockResolvedValue({
     ok: status >= 200 && status < 300,
@@ -60,11 +118,11 @@ function createFetchMock(payload: unknown, status = 200) {
 }
 
 describe("useExamStore", () => {
-  it("loads a test into intro phase, validates required student name, and completes full exam lifecycle", async () => {
+  it("loads a V1 test into intro phase, validates required student name, and completes full exam lifecycle", async () => {
     const storage = createMemoryStorage();
     let currentTime = Date.parse("2026-12-18T10:00:00.000Z");
     const store = createExamStore({
-      fetchImpl: createFetchMock(createSamplePayload()),
+      fetchImpl: createFetchMock(createSampleV1Payload()),
       storage,
       now: () => currentTime,
     });
@@ -73,17 +131,15 @@ describe("useExamStore", () => {
     expect(store.getState().loadStatus).toBe("ready");
     expect(store.getState().phase).toBe("intro");
 
-    // Blocks starting without student name when requireStudentName is true
     expect(store.getState().startExam("   ")).toBe(false);
     expect(store.getState().phase).toBe("intro");
 
-    // Starts cleanly with student name
     expect(store.getState().startExam("Nguyen Van A")).toBe(true);
     expect(store.getState().phase).toBe("taking");
     expect(store.getState().endsAt).toBe("2026-12-18T10:10:00.000Z");
 
     const [q1, q2] = store.getState().questionOrder;
-    store.getState().selectAnswer(q1, "played");
+    store.getState().selectMcqAnswer(q1, "played");
     store.getState().toggleFlag(q2);
     store.getState().goNext();
     expect(store.getState().currentIndex).toBe(1);
@@ -105,41 +161,68 @@ describe("useExamStore", () => {
     expect(store.getState().result?.durationSeconds).toBe(150);
   });
 
-  it("resumes an unexpired in-progress draft on reload without losing answers", async () => {
+  it("handles mcq, multi_select (including toggle-off removal), and true_false across draft reload and MOET grading", async () => {
     const storage = createMemoryStorage();
-    let currentTime = Date.parse("2026-12-18T10:00:00.000Z");
-    const fetchImpl = createFetchMock(createSamplePayload());
+    let currentTime = Date.parse("2026-12-19T10:00:00.000Z");
+    const fetchImpl = createFetchMock(createSampleV2MixedPayload());
 
     const firstStore = createExamStore({ fetchImpl, storage, now: () => currentTime });
-    await firstStore.getState().loadTest("sample-past-simple");
-    firstStore.getState().startExam("Student One");
-    const [q1] = firstStore.getState().questionOrder;
-    firstStore.getState().selectAnswer(q1, "played");
-    firstStore.getState().goNext();
+    await firstStore.getState().loadTest("sample-multi-subject");
+    expect(firstStore.getState().startExam("Lê Minh")).toBe(true);
 
-    // Simulate reload 3 minutes later
-    currentTime = Date.parse("2026-12-18T10:03:00.000Z");
+    const [qMcq, qMs, qTf] = firstStore.getState().questionOrder;
+
+    firstStore.getState().selectMcqAnswer(qMcq, "4");
+    firstStore.getState().toggleMultiSelectAnswer(qMs, "2");
+    firstStore.getState().toggleMultiSelectAnswer(qMs, "2");
+    // Toggling off the last multi_select option removes the answer key cleanly
+    expect(firstStore.getState().answers[qMs]).toBeUndefined();
+
+    firstStore.getState().toggleMultiSelectAnswer(qMs, "2");
+    firstStore.getState().toggleMultiSelectAnswer(qMs, "7");
+
+    // Partial Đúng/Sai: 3 right (a, b, c) and 1 wrong (d -> true instead of false) => 50% of 1 = 0.5
+    firstStore.getState().setTrueFalseAnswer(qTf, "a", true);
+    firstStore.getState().setTrueFalseAnswer(qTf, "b", false);
+    firstStore.getState().setTrueFalseAnswer(qTf, "c", true);
+    firstStore.getState().setTrueFalseAnswer(qTf, "d", true);
+    firstStore.getState().goToQuestion(2);
+
+    // Reload 4 minutes later and verify all 3 answer shapes survived
+    currentTime = Date.parse("2026-12-19T10:04:00.000Z");
     const reloadedStore = createExamStore({ fetchImpl, storage, now: () => currentTime });
-    await reloadedStore.getState().loadTest("sample-past-simple");
+    await reloadedStore.getState().loadTest("sample-multi-subject");
 
     expect(reloadedStore.getState().phase).toBe("taking");
-    expect(reloadedStore.getState().answers[q1]).toBe("played");
-    expect(reloadedStore.getState().currentIndex).toBe(1);
-    expect(reloadedStore.getState().endsAt).toBe("2026-12-18T10:10:00.000Z");
+    expect(reloadedStore.getState().currentIndex).toBe(2);
+    expect(reloadedStore.getState().answers).toEqual({
+      [qMcq]: { type: "mcq", selected: "4" },
+      [qMs]: { type: "multi_select", selected: ["2", "7"] },
+      [qTf]: { type: "true_false", responses: { a: true, b: false, c: true, d: true } },
+    });
+
+    // Submit and verify weighted MOET 2025 score: (0.5 + 0.5 + 0.5) / 2.0 = 7.5 / 10
+    reloadedStore.getState().submitExam("manual");
+    const result = reloadedStore.getState().result;
+    expect(result?.testSubject).toBe("Tổng hợp");
+    expect(result?.earnedPoints).toBe(1.5);
+    expect(result?.totalPoints).toBe(2);
+    expect(result?.correctCount).toBe(2);
+    expect(result?.partialCount).toBe(1);
+    expect(result?.scoreOutOf10).toBe(7.5);
   });
 
   it("auto-submits immediately on reload when a persisted timed draft has expired", async () => {
     const storage = createMemoryStorage();
     let currentTime = Date.parse("2026-12-18T10:00:00.000Z");
-    const fetchImpl = createFetchMock(createSamplePayload({ timeLimitMinutes: 5 }));
+    const fetchImpl = createFetchMock(createSampleV1Payload({ timeLimitMinutes: 5 }));
 
     const firstStore = createExamStore({ fetchImpl, storage, now: () => currentTime });
     await firstStore.getState().loadTest("sample-past-simple");
     firstStore.getState().startExam("Student Late");
     const [q1] = firstStore.getState().questionOrder;
-    firstStore.getState().selectAnswer(q1, "played");
+    firstStore.getState().selectMcqAnswer(q1, "played");
 
-    // Simulate reload 12 minutes later (past endsAt 10:05:00)
     currentTime = Date.parse("2026-12-18T10:12:00.000Z");
     const reloadedStore = createExamStore({ fetchImpl, storage, now: () => currentTime });
     await reloadedStore.getState().loadTest("sample-past-simple");
@@ -154,7 +237,7 @@ describe("useExamStore", () => {
     const storageLocked = createMemoryStorage();
     const lockedStore = createExamStore({
       fetchImpl: createFetchMock(
-        createSamplePayload({ allowRetake: false, requireStudentName: false })
+        createSampleV1Payload({ allowRetake: false, requireStudentName: false })
       ),
       storage: storageLocked,
       now: () => Date.parse("2026-12-18T10:00:00.000Z"),
@@ -165,16 +248,14 @@ describe("useExamStore", () => {
     lockedStore.getState().submitExam("manual");
     expect(lockedStore.getState().phase).toBe("submitted");
 
-    // Retake must be blocked
     lockedStore.getState().retakeExam();
     expect(lockedStore.getState().phase).toBe("submitted");
     expect(storageLocked.getItem(getExamStorageKey("sample-past-simple"))).not.toBeNull();
 
-    // Now test allowRetake=true
     const storageOpen = createMemoryStorage();
     const openStore = createExamStore({
       fetchImpl: createFetchMock(
-        createSamplePayload({ allowRetake: true, requireStudentName: false })
+        createSampleV1Payload({ allowRetake: true, requireStudentName: false })
       ),
       storage: storageOpen,
       now: () => Date.parse("2026-12-18T10:00:00.000Z"),
@@ -201,20 +282,29 @@ describe("useExamStore", () => {
     expect(store.getState().errorCode).toBe("NOT_FOUND");
   });
 
-  it("ignores unknown question IDs and options not belonging to the question", async () => {
+  it("ignores unknown question IDs, cross-type actions, and invalid options or statement IDs", async () => {
     const store = createExamStore({
-      fetchImpl: createFetchMock(createSamplePayload({ requireStudentName: false })),
+      fetchImpl: createFetchMock(createSampleV2MixedPayload()),
       storage: createMemoryStorage(),
-      now: () => Date.parse("2026-12-18T10:00:00.000Z"),
+      now: () => Date.parse("2026-12-19T10:00:00.000Z"),
     });
 
-    await store.getState().loadTest("sample-past-simple");
+    await store.getState().loadTest("sample-multi-subject");
     store.getState().startExam("");
-    const [q1] = store.getState().questionOrder;
+    const [qMcq, qMs, qTf] = store.getState().questionOrder;
 
-    store.getState().selectAnswer("q_nonexistent", "played");
-    store.getState().selectAnswer(q1, "forged-option");
+    // Unknown IDs & forged values
+    store.getState().selectMcqAnswer("q_nonexistent", "4");
+    store.getState().selectMcqAnswer(qMcq, "forged-option");
+    store.getState().toggleMultiSelectAnswer(qMs, "forged-option");
+    store.getState().setTrueFalseAnswer(qTf, "z", true);
     store.getState().toggleFlag("q_nonexistent");
+
+    // Cross-type mismatches
+    store.getState().selectMcqAnswer(qMs, "2");
+    store.getState().selectMcqAnswer(qTf, "a");
+    store.getState().toggleMultiSelectAnswer(qMcq, "4");
+    store.getState().setTrueFalseAnswer(qMcq, "a", true);
 
     expect(store.getState().answers).toEqual({});
     expect(store.getState().flaggedIds).toEqual([]);
@@ -229,7 +319,7 @@ describe("useExamStore", () => {
       removeItem: () => {},
     };
     const store = createExamStore({
-      fetchImpl: createFetchMock(createSamplePayload({ requireStudentName: false })),
+      fetchImpl: createFetchMock(createSampleV1Payload({ requireStudentName: false })),
       storage: failingStorage,
       now: () => Date.parse("2026-12-18T10:00:00.000Z"),
     });

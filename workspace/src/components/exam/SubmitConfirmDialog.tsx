@@ -6,7 +6,8 @@ import Button from "@/components/ui/Button";
 type SubmitConfirmDialogProps = {
   isOpen: boolean;
   totalQuestions: number;
-  answeredCount: number;
+  completedCount: number;
+  partialCount: number;
   flaggedCount: number;
   onCancel: () => void;
   onConfirm: () => void;
@@ -15,7 +16,8 @@ type SubmitConfirmDialogProps = {
 export default function SubmitConfirmDialog({
   isOpen,
   totalQuestions,
-  answeredCount,
+  completedCount,
+  partialCount,
   flaggedCount,
   onCancel,
   onConfirm,
@@ -39,8 +41,18 @@ export default function SubmitConfirmDialog({
 
   if (!isOpen) return null;
 
-  const unansweredCount = Math.max(0, totalQuestions - answeredCount);
-  const hasWarnings = unansweredCount > 0 || flaggedCount > 0;
+  const unansweredCount = Math.max(0, totalQuestions - completedCount - partialCount);
+  const incompleteCount = unansweredCount + partialCount;
+  const hasWarnings = incompleteCount > 0 || flaggedCount > 0;
+
+  let warningText: string | null = null;
+  if (unansweredCount > 0 && partialCount > 0) {
+    warningText = `Bạn còn ${unansweredCount} câu chưa làm và ${partialCount} câu Đúng / Sai chưa chọn đủ tất cả các ý. Các câu/ý bỏ trống sẽ không có điểm.`;
+  } else if (unansweredCount > 0) {
+    warningText = `Bạn còn ${unansweredCount} câu chưa làm. Các câu bỏ trống sẽ tính 0 điểm.`;
+  } else if (partialCount > 0) {
+    warningText = `Bạn còn ${partialCount} câu Đúng / Sai chưa chọn đủ tất cả các ý. Các ý bỏ trống sẽ không có điểm.`;
+  }
 
   return (
     <div
@@ -79,55 +91,51 @@ export default function SubmitConfirmDialog({
                 id="submit-dialog-title"
                 className="font-[Fraunces] text-xl font-semibold text-[color:var(--ink)]"
               >
-                Submit your test?
+                Xác nhận nộp bài?
               </h2>
               <p id="submit-dialog-desc" className="mt-1 text-sm text-[color:var(--muted)]">
-                Once submitted, your answers will be graded immediately.
+                Sau khi nộp, bài làm của bạn sẽ được chấm điểm ngay lập tức.
               </p>
             </div>
           </div>
 
           <dl className="mt-5 grid grid-cols-3 gap-2 rounded-xl bg-black/[0.03] p-3 text-center ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Answered</dt>
+              <dt className="text-[11px] text-[color:var(--muted)]">Đã hoàn thành</dt>
               <dd className="mt-0.5 text-lg font-semibold text-[color:var(--ink)]">
-                {answeredCount}
+                {completedCount}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Unanswered</dt>
+              <dt className="text-[11px] text-[color:var(--muted)]">Chưa xong</dt>
               <dd
                 className={
-                  unansweredCount > 0
+                  incompleteCount > 0
                     ? "mt-0.5 text-lg font-semibold text-[color:var(--accent-2)]"
                     : "mt-0.5 text-lg font-semibold text-[color:var(--ink)]"
                 }
               >
-                {unansweredCount}
+                {incompleteCount}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Flagged</dt>
+              <dt className="text-[11px] text-[color:var(--muted)]">Đánh dấu</dt>
               <dd className="mt-0.5 text-lg font-semibold text-[color:var(--ink)]">
                 {flaggedCount}
               </dd>
             </div>
           </dl>
 
-          {unansweredCount > 0 && (
-            <p className="mt-3 text-xs font-medium text-[color:var(--accent-2)]">
-              You still have {unansweredCount} unanswered{" "}
-              {unansweredCount === 1 ? "question" : "questions"}. Unanswered questions receive 0
-              points.
-            </p>
+          {warningText && (
+            <p className="mt-3 text-xs font-medium text-[color:var(--accent-2)]">{warningText}</p>
           )}
 
           <div className="mt-6 flex items-center justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onCancel}>
-              Keep reviewing
+              Tiếp tục làm bài
             </Button>
             <Button type="button" variant="primary" onClick={onConfirm}>
-              Submit test
+              Nộp bài
             </Button>
           </div>
         </Card>

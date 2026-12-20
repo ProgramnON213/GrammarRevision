@@ -18,10 +18,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 "font-[Fraunces] text-[color:var(--ink)]"
               )}
             >
-              Grammar Exam
+              Đề Thi Trực Tuyến
             </span>
             <span className="hidden text-xs text-[color:var(--muted)] sm:inline">
-              Link-only assessment
+              Thi qua liên kết riêng
             </span>
           </div>
 
@@ -36,7 +36,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 )}
               >
                 <Wrench size={14} aria-hidden="true" />
-                <span>Teacher Builder</span>
+                <span>Soạn đề (GV)</span>
               </a>
             )}
 
@@ -45,10 +45,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
               variant="secondary"
               onClick={toggleTheme}
               className="px-3 py-1.5"
-              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={
+                isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
+              }
             >
-              {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-              <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
+              {isDark ? (
+                <Sun size={16} aria-hidden="true" />
+              ) : (
+                <Moon size={16} aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{isDark ? "Sáng" : "Tối"}</span>
             </Button>
           </div>
         </header>

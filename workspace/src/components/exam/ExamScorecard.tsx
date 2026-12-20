@@ -1,18 +1,18 @@
 import { useState } from "react";
 import {
+  BookOpen,
   Check,
-  CheckCircle2,
   Clock,
   Copy,
   EyeOff,
   Printer,
   RotateCcw,
   User,
-  XCircle,
 } from "lucide-react";
 import type { TestSettings } from "@/types/test";
 import {
   formatDuration,
+  formatPoints,
   formatScoreOutOf10,
   formatSummaryText,
   type ExamResult,
@@ -22,8 +22,9 @@ import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import ScorecardReviewItem from "@/components/exam/ScorecardReviewItem";
 
-type ReviewFilter = "all" | "incorrect" | "correct";
+type ReviewFilter = "all" | "not_full" | "correct";
 
 type ExamScorecardProps = {
   result: ExamResult;
@@ -35,11 +36,11 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
   const [filter, setFilter] = useState<ReviewFilter>("all");
   const { copied, copy } = useCopyFeedback();
 
-  const incorrectCount = result.totalQuestions - result.correctCount;
+  const notFullCount = result.totalQuestions - result.correctCount;
   const visibleItems = result.items
     .map((item, idx) => ({ item, number: idx + 1 }))
     .filter(({ item }) => {
-      if (filter === "incorrect") return !item.correct;
+      if (filter === "not_full") return !item.correct;
       if (filter === "correct") return item.correct;
       return true;
     });
@@ -54,24 +55,32 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]">
-              Test Result
+              Kết quả bài làm
             </p>
             <h1 className="mt-1 font-[Fraunces] text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
               {result.testTitle}
             </h1>
           </div>
 
-          {result.submitReason === "timeout" && (
-            <Pill className="border-[color:var(--accent-2)] text-[color:var(--accent-2)]">
-              Auto-submitted on timeout
-            </Pill>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {result.testSubject && (
+              <Pill className="font-medium text-[color:var(--ink)]">
+                <BookOpen size={13} aria-hidden="true" />
+                <span>{result.testSubject}</span>
+              </Pill>
+            )}
+            {result.submitReason === "timeout" && (
+              <Pill className="border-[color:var(--accent-2)] text-[color:var(--accent-2)]">
+                Tự động nộp khi hết giờ
+              </Pill>
+            )}
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl bg-black/[0.03] p-5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04] sm:grid-cols-2">
           <div>
             <div className="text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]">
-              Score (10-point scale)
+              Điểm (thang 10)
             </div>
             <div className="mt-1 flex items-baseline gap-1.5 font-[Fraunces]">
               <span className="text-4xl font-semibold text-[color:var(--ink)]">
@@ -83,13 +92,19 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
 
           <div className="flex flex-col justify-center sm:border-l sm:border-[color:var(--border)] sm:pl-5">
             <div className="text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]">
-              Correct answers
+              Tổng điểm thô
             </div>
             <div className="mt-1 font-[Fraunces] text-2xl font-semibold text-[color:var(--ink)]">
-              {result.correctCount} / {result.totalQuestions}
+              {formatPoints(result.earnedPoints)} / {formatPoints(result.totalPoints)} điểm
             </div>
-            <div className="mt-1 text-xs text-[color:var(--muted)]">
-              {result.answeredCount} of {result.totalQuestions} answered
+            <div className="mt-1 space-y-0.5 text-xs text-[color:var(--muted)]">
+              <div>
+                Đúng hoàn toàn: {result.correctCount} / {result.totalQuestions} câu
+                {result.partialCount > 0 ? ` · Một phần: ${result.partialCount}` : ""}
+              </div>
+              <div>
+                Đã trả lời {result.answeredCount} / {result.totalQuestions} câu
+              </div>
             </div>
           </div>
         </div>
@@ -103,37 +118,37 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
           )}
           <Pill>
             <Clock size={13} aria-hidden="true" />
-            <span>Time taken: {formatDuration(result.durationSeconds)}</span>
+            <span>Thời gian làm bài: {formatDuration(result.durationSeconds)}</span>
           </Pill>
           <Pill>
-            <span>Submitted {new Date(result.submittedAt).toLocaleString()}</span>
+            <span>Nộp lúc {new Date(result.submittedAt).toLocaleString("vi-VN")}</span>
           </Pill>
         </div>
 
         <div className="no-print mt-6 flex flex-wrap items-center gap-2 border-t border-[color:var(--border)] pt-5">
           <Button type="button" variant="primary" onClick={handleCopySummary}>
             {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-            <span>{copied ? "Copied summary" : "Copy summary"}</span>
+            <span>{copied ? "Đã sao chép" : "Sao chép kết quả"}</span>
           </Button>
           <Button type="button" variant="secondary" onClick={() => window.print()}>
             <Printer size={15} aria-hidden="true" />
-            <span>Print / Save PDF</span>
+            <span>In / Lưu PDF</span>
           </Button>
           {settings.allowRetake && (
             <Button type="button" variant="secondary" onClick={onRetake}>
               <RotateCcw size={15} aria-hidden="true" />
-              <span>Retake test</span>
+              <span>Làm lại bài</span>
             </Button>
           )}
           <a
             href="#/"
             className="ml-auto text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline"
           >
-            Open another test
+            Mở đề khác
           </a>
         </div>
         <span className="sr-only" aria-live="polite">
-          {copied ? "Score summary copied to clipboard." : ""}
+          {copied ? "Đã sao chép kết quả bài làm vào bộ nhớ tạm." : ""}
         </span>
       </Card>
 
@@ -144,19 +159,19 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
               id="answer-review-heading"
               className="font-[Fraunces] text-xl font-semibold text-[color:var(--ink)]"
             >
-              Answer review
+              Chi tiết bài làm
             </h2>
 
             <div
               role="tablist"
-              aria-label="Filter reviewed questions"
+              aria-label="Lọc câu hỏi đã chấm"
               className="no-print inline-flex rounded-xl bg-black/[0.04] p-1 ring-1 ring-[color:var(--border)] dark:bg-white/[0.05]"
             >
               {(
                 [
-                  { id: "all", label: `All (${result.totalQuestions})` },
-                  { id: "incorrect", label: `Incorrect (${incorrectCount})` },
-                  { id: "correct", label: `Correct (${result.correctCount})` },
+                  { id: "all", label: `Tất cả (${result.totalQuestions})` },
+                  { id: "not_full", label: `Chưa đạt tối đa (${notFullCount})` },
+                  { id: "correct", label: `Đúng hoàn toàn (${result.correctCount})` },
                 ] as const
               ).map((tab) => (
                 <button
@@ -180,83 +195,12 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
 
           {visibleItems.length === 0 ? (
             <Card className="p-6 text-center text-sm text-[color:var(--muted)]">
-              No questions match this filter.
+              Không có câu hỏi nào phù hợp với bộ lọc này.
             </Card>
           ) : (
             <div className="space-y-3">
               {visibleItems.map(({ item, number }) => (
-                <Card key={item.questionId} className="p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[color:var(--muted)]">
-                        Question {number}
-                      </span>
-                      <Pill>
-                        {item.question.category} · {item.question.subcategory}
-                      </Pill>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-xs font-semibold",
-                        item.correct ? "text-emerald-700 dark:text-emerald-400" : "text-[color:var(--accent-2)]"
-                      )}
-                    >
-                      {item.correct ? (
-                        <>
-                          <CheckCircle2 size={14} aria-hidden="true" />
-                          <span>Correct</span>
-                        </>
-                      ) : (
-                        <>
-                          <XCircle size={14} aria-hidden="true" />
-                          <span>{item.chosen === null ? "Unanswered" : "Incorrect"}</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-
-                  <p className="mt-3 text-sm font-medium text-[color:var(--ink)]">
-                    {item.question.question}
-                  </p>
-
-                  <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                    <div className="rounded-lg bg-black/[0.03] px-3 py-2 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
-                      <span className="block text-[11px] text-[color:var(--muted)]">
-                        Your answer
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-0.5 block font-semibold",
-                          item.correct
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-[color:var(--accent-2)]"
-                        )}
-                      >
-                        {item.chosen ?? "Not answered"}
-                      </span>
-                    </div>
-
-                    <div className="rounded-lg bg-black/[0.03] px-3 py-2 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
-                      <span className="block text-[11px] text-[color:var(--muted)]">
-                        Correct answer
-                      </span>
-                      <span className="mt-0.5 block font-semibold text-emerald-700 dark:text-emerald-400">
-                        {item.question.type === "mcq"
-                          ? item.question.correctAnswer
-                          : item.question.type === "multi_select"
-                            ? item.question.correctAnswers.join(", ")
-                            : item.question.statements
-                                .map((s) => `${s.id.toUpperCase()}: ${s.correct ? "Đúng" : "Sai"}`)
-                                .join(" · ")}
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="mt-3 rounded-lg bg-black/[0.025] px-3.5 py-2.5 text-xs leading-relaxed text-[color:var(--muted)] dark:bg-white/[0.03]">
-                    <span className="font-semibold text-[color:var(--ink)]">Explanation: </span>
-                    {item.question.explanation}
-                  </p>
-                </Card>
+                <ScorecardReviewItem key={item.questionId} item={item} number={number} />
               ))}
             </div>
           )}
@@ -264,7 +208,7 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
       ) : (
         <Card className="flex items-center gap-3 p-5 text-sm text-[color:var(--muted)]">
           <EyeOff size={18} className="shrink-0" aria-hidden="true" />
-          <span>Detailed answers and explanations are hidden for this test.</span>
+          <span>Đáp án chi tiết và lời giải đã được ẩn cho bài kiểm tra này.</span>
         </Card>
       )}
     </div>

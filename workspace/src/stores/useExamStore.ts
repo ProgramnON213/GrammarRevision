@@ -1,11 +1,12 @@
 import { create } from "zustand";
-import type { QuestionId } from "@/types/grammar";
+import type { Question, QuestionId } from "@/types/grammar";
 import type { LoadedTest, TestLoadErrorCode } from "@/types/test";
 import { loadTestByToken } from "@/utils/testPackage";
 import {
   gradeExam,
   prepareExamOrder,
   type ExamResult,
+  type StudentAnswer,
   type SubmitReason,
 } from "@/utils/examSession";
 import {
@@ -37,7 +38,7 @@ export type ExamState = {
   studentName: string;
   questionOrder: QuestionId[];
   optionOrders: Record<QuestionId, string[]>;
-  answers: Record<QuestionId, string>;
+  answers: Record<QuestionId, StudentAnswer>;
   flaggedIds: QuestionId[];
   currentIndex: number;
   startedAt: string | null;
@@ -48,7 +49,9 @@ export type ExamState = {
 
   loadTest: (token: string) => Promise<void>;
   startExam: (studentName: string) => boolean;
-  selectAnswer: (questionId: QuestionId, option: string) => void;
+  selectMcqAnswer: (questionId: QuestionId, option: string) => void;
+  toggleMultiSelectAnswer: (questionId: QuestionId, option: string) => void;
+  setTrueFalseAnswer: (questionId: QuestionId, statementId: string, value: boolean) => void;
   toggleFlag: (questionId: QuestionId) => void;
   goToQuestion: (index: number) => void;
   goNext: () => void;
@@ -68,7 +71,7 @@ const INITIAL_DATA = {
   studentName: "",
   questionOrder: [] as QuestionId[],
   optionOrders: {} as Record<QuestionId, string[]>,
-  answers: {} as Record<QuestionId, string>,
+  answers: {} as Record<QuestionId, StudentAnswer>,
   flaggedIds: [] as QuestionId[],
   currentIndex: 0,
   startedAt: null as string | null,
@@ -78,6 +81,12 @@ const INITIAL_DATA = {
   storageWarning: false,
 };
 
+function findActiveQuestion(state: ExamState, questionId: QuestionId): Question | null {
+  if (state.phase !== "taking" || !state.test) return null;
+  if (!state.questionOrder.includes(questionId)) return null;
+  return state.test.questions.find((q) => q.id === questionId)?.question ?? null;
+}
+
 export function createExamStore(deps: ExamStoreDeps = {}) {
   const getNow = () => (deps.now ? deps.now() : Date.now());
   const getRng = () => deps.rng ?? Math.random;
@@ -86,7 +95,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
   function persistDraft(state: ExamState): boolean {
     if (!state.test || state.phase !== "taking" || !state.startedAt) return true;
     const draft: ExamDraftRecord = {
-      version: 1,
+      version: 2,
       status: "in_progress",
       token: state.test.token,
       studentName: state.studentName,
@@ -113,76 +122,93 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
     return {
       ...INITIAL_DATA,
 
-    loadTest: async (token: string) => {
-      requestSeq += 1;
-      const mySeq = requestSeq;
+      loadTest: async (token: string) => {
+        requestSeq += 1;
+        const mySeq = requestSeq;
 
-      set({
-        ...INITIAL_DATA,
-        activeToken: token,
-        loadStatus: "loading",
-      });
-
-      const loaded = await loadTestByToken(token, deps.fetchImpl);
-      if (mySeq !== requestSeq) return;
-
-      if ("code" in loaded) {
         set({
           ...INITIAL_DATA,
           activeToken: token,
-          loadStatus: "error",
-          errorCode: loaded.code,
-          errorMessage: loaded.message,
+          loadStatus: "loading",
         });
-        return;
-      }
 
-      const test = loaded.test;
-      const expectedIds = test.questions.map((q) => q.id);
-      const expectedOptions = Object.fromEntries(
-        test.questions.map((q) => [q.id, q.question.type === "true_false" ? [] : q.question.options])
-      );
-      const stored = loadStoredExam(test.token, expectedIds, deps.storage, expectedOptions);
+        const loaded = await loadTestByToken(token, deps.fetchImpl);
+        if (mySeq !== requestSeq) return;
 
-      if (stored && stored.status === "submitted") {
-        set({
-          ...INITIAL_DATA,
-          activeToken: test.token,
-          loadStatus: "ready",
-          phase: "submitted",
-          test,
-          studentName: stored.result.studentName,
-          result: stored.result,
-          attemptCount: stored.attemptCount,
-        });
-        return;
-      }
-
-      if (stored && stored.status === "in_progress") {
-        if (stored.endsAt && getNow() >= Date.parse(stored.endsAt)) {
-          const result = gradeExam({
-            test,
-            questionOrder: stored.questionOrder,
-            answers: stored.answers,
-            studentName: stored.studentName,
-            startedAt: stored.startedAt,
-            submittedAt: stored.endsAt,
-            submitReason: "timeout",
+        if ("code" in loaded) {
+          set({
+            ...INITIAL_DATA,
+            activeToken: token,
+            loadStatus: "error",
+            errorCode: loaded.code,
+            errorMessage: loaded.message,
           });
-          const submittedRecord: ExamSubmittedRecord = {
-            version: 1,
-            status: "submitted",
-            token: test.token,
-            result,
-            attemptCount: stored.attemptCount,
-          };
-          const saved = saveStoredExam(test.token, submittedRecord, deps.storage);
+          return;
+        }
 
+        const test = loaded.test;
+        const stored = loadStoredExam(test.token, test.questions, deps.storage);
+
+        if (stored && stored.status === "submitted") {
           set({
             ...INITIAL_DATA,
             activeToken: test.token,
             loadStatus: "ready",
             phase: "submitted",
+            test,
+            studentName: stored.result.studentName,
+            result: stored.result,
+            attemptCount: stored.attemptCount,
+          });
+          return;
+        }
+
+        if (stored && stored.status === "in_progress") {
+          if (stored.endsAt && getNow() >= Date.parse(stored.endsAt)) {
+            const result = gradeExam({
+              test,
+              questionOrder: stored.questionOrder,
+              answers: stored.answers,
+              studentName: stored.studentName,
+              startedAt: stored.startedAt,
+              submittedAt: stored.endsAt,
+              submitReason: "timeout",
+            });
+            const submittedRecord: ExamSubmittedRecord = {
+              version: 2,
+              status: "submitted",
+              token: test.token,
+              result,
+              attemptCount: stored.attemptCount,
+            };
+            const saved = saveStoredExam(test.token, submittedRecord, deps.storage);
+
+            set({
+              ...INITIAL_DATA,
+              activeToken: test.token,
+              loadStatus: "ready",
+              phase: "submitted",
+              test,
+              studentName: stored.studentName,
+              questionOrder: stored.questionOrder,
+              optionOrders: stored.optionOrders,
+              answers: stored.answers,
+              flaggedIds: stored.flaggedIds,
+              currentIndex: stored.currentIndex,
+              startedAt: stored.startedAt,
+              endsAt: stored.endsAt,
+              result,
+              attemptCount: stored.attemptCount,
+              storageWarning: !saved,
+            });
+            return;
+          }
+
+          set({
+            ...INITIAL_DATA,
+            activeToken: test.token,
+            loadStatus: "ready",
+            phase: "taking",
             test,
             studentName: stored.studentName,
             questionOrder: stored.questionOrder,
@@ -192,9 +218,7 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
             currentIndex: stored.currentIndex,
             startedAt: stored.startedAt,
             endsAt: stored.endsAt,
-            result,
             attemptCount: stored.attemptCount,
-            storageWarning: !saved,
           });
           return;
         }
@@ -203,178 +227,207 @@ export function createExamStore(deps: ExamStoreDeps = {}) {
           ...INITIAL_DATA,
           activeToken: test.token,
           loadStatus: "ready",
-          phase: "taking",
+          phase: "intro",
           test,
-          studentName: stored.studentName,
-          questionOrder: stored.questionOrder,
-          optionOrders: stored.optionOrders,
-          answers: stored.answers,
-          flaggedIds: stored.flaggedIds,
-          currentIndex: stored.currentIndex,
-          startedAt: stored.startedAt,
-          endsAt: stored.endsAt,
-          attemptCount: stored.attemptCount,
         });
-        return;
-      }
+      },
 
-      set({
-        ...INITIAL_DATA,
-        activeToken: test.token,
-        loadStatus: "ready",
-        phase: "intro",
-        test,
-      });
-    },
+      startExam: (rawStudentName: string) => {
+        const state = get();
+        if (state.loadStatus !== "ready" || !state.test || state.phase !== "intro") {
+          return false;
+        }
 
-    startExam: (rawStudentName: string) => {
-      const state = get();
-      if (state.loadStatus !== "ready" || !state.test || state.phase !== "intro") {
-        return false;
-      }
+        const trimmedName = rawStudentName.trim().slice(0, 80);
+        if (state.test.settings.requireStudentName && trimmedName.length === 0) {
+          return false;
+        }
 
-      const trimmedName = rawStudentName.trim().slice(0, 80);
-      if (state.test.settings.requireStudentName && trimmedName.length === 0) {
-        return false;
-      }
+        const { questionOrder, optionOrders } = prepareExamOrder(state.test, getRng());
+        const nowMs = getNow();
+        const startedAt = new Date(nowMs).toISOString();
+        const endsAt =
+          state.test.settings.timeLimitMinutes !== null
+            ? new Date(nowMs + state.test.settings.timeLimitMinutes * 60_000).toISOString()
+            : null;
+        const attemptCount = state.attemptCount + 1;
 
-      const { questionOrder, optionOrders } = prepareExamOrder(state.test, getRng());
-      const nowMs = getNow();
-      const startedAt = new Date(nowMs).toISOString();
-      const endsAt =
-        state.test.settings.timeLimitMinutes !== null
-          ? new Date(nowMs + state.test.settings.timeLimitMinutes * 60_000).toISOString()
-          : null;
-      const attemptCount = state.attemptCount + 1;
+        set({
+          phase: "taking",
+          studentName: trimmedName,
+          questionOrder,
+          optionOrders,
+          answers: {},
+          flaggedIds: [],
+          currentIndex: 0,
+          startedAt,
+          endsAt,
+          result: null,
+          attemptCount,
+        });
 
-      set({
-        phase: "taking",
-        studentName: trimmedName,
-        questionOrder,
-        optionOrders,
-        answers: {},
-        flaggedIds: [],
-        currentIndex: 0,
-        startedAt,
-        endsAt,
-        result: null,
-        attemptCount,
-      });
+        syncDraft();
+        return true;
+      },
 
-      syncDraft();
-      return true;
-    },
+      selectMcqAnswer: (questionId: QuestionId, option: string) => {
+        const state = get();
+        const question = findActiveQuestion(state, questionId);
+        if (!question || question.type !== "mcq") return;
+        const validOptions = state.optionOrders[questionId] ?? question.options;
+        if (!validOptions.includes(option)) return;
 
-    selectAnswer: (questionId: QuestionId, option: string) => {
-      const state = get();
-      if (state.phase !== "taking" || !state.test) return;
-      if (!state.questionOrder.includes(questionId)) return;
-      const validOptions = state.optionOrders[questionId];
-      if (!validOptions || !validOptions.includes(option)) return;
+        set((s) => ({
+          answers: { ...s.answers, [questionId]: { type: "mcq", selected: option } },
+        }));
+        syncDraft();
+      },
 
-      set((s) => ({
-        answers: { ...s.answers, [questionId]: option },
-      }));
-      syncDraft();
-    },
+      toggleMultiSelectAnswer: (questionId: QuestionId, option: string) => {
+        const state = get();
+        const question = findActiveQuestion(state, questionId);
+        if (!question || question.type !== "multi_select") return;
+        const validOptions = state.optionOrders[questionId] ?? question.options;
+        if (!validOptions.includes(option)) return;
 
-    toggleFlag: (questionId: QuestionId) => {
-      const state = get();
-      if (state.phase !== "taking" || !state.test) return;
-      if (!state.questionOrder.includes(questionId)) return;
+        set((s) => {
+          const prev = s.answers[questionId];
+          const prevSelected = prev?.type === "multi_select" ? prev.selected : [];
+          const exists = prevSelected.includes(option);
+          const nextSelected = exists
+            ? prevSelected.filter((item) => item !== option)
+            : [...prevSelected, option];
 
-      set((s) => {
-        const exists = s.flaggedIds.includes(questionId);
-        const flaggedIds = exists
-          ? s.flaggedIds.filter((id) => id !== questionId)
-          : [...s.flaggedIds, questionId];
-        return { flaggedIds };
-      });
-      syncDraft();
-    },
+          const nextAnswers = { ...s.answers };
+          if (nextSelected.length === 0) {
+            delete nextAnswers[questionId];
+          } else {
+            nextAnswers[questionId] = { type: "multi_select", selected: nextSelected };
+          }
+          return { answers: nextAnswers };
+        });
+        syncDraft();
+      },
 
-    goToQuestion: (index: number) => {
-      const state = get();
-      if (state.phase !== "taking" || state.questionOrder.length === 0) return;
+      setTrueFalseAnswer: (questionId: QuestionId, statementId: string, value: boolean) => {
+        const state = get();
+        const question = findActiveQuestion(state, questionId);
+        if (!question || question.type !== "true_false") return;
+        if (!question.statements.some((stmt) => stmt.id === statementId)) return;
 
-      const clamped = Math.min(Math.max(0, index), state.questionOrder.length - 1);
-      if (clamped === state.currentIndex) return;
+        set((s) => {
+          const prev = s.answers[questionId];
+          const prevResponses = prev?.type === "true_false" ? prev.responses : {};
+          return {
+            answers: {
+              ...s.answers,
+              [questionId]: {
+                type: "true_false",
+                responses: { ...prevResponses, [statementId]: value },
+              },
+            },
+          };
+        });
+        syncDraft();
+      },
 
-      set({ currentIndex: clamped });
-      syncDraft();
-    },
+      toggleFlag: (questionId: QuestionId) => {
+        const state = get();
+        if (state.phase !== "taking" || !state.test) return;
+        if (!state.questionOrder.includes(questionId)) return;
 
-    goNext: () => {
-      const state = get();
-      state.goToQuestion(state.currentIndex + 1);
-    },
+        set((s) => {
+          const exists = s.flaggedIds.includes(questionId);
+          const flaggedIds = exists
+            ? s.flaggedIds.filter((id) => id !== questionId)
+            : [...s.flaggedIds, questionId];
+          return { flaggedIds };
+        });
+        syncDraft();
+      },
 
-    goPrev: () => {
-      const state = get();
-      state.goToQuestion(state.currentIndex - 1);
-    },
+      goToQuestion: (index: number) => {
+        const state = get();
+        if (state.phase !== "taking" || state.questionOrder.length === 0) return;
 
-    submitExam: (reason: SubmitReason = "manual") => {
-      const state = get();
-      if (state.phase !== "taking" || !state.test || !state.startedAt) return;
+        const clamped = Math.min(Math.max(0, index), state.questionOrder.length - 1);
+        if (clamped === state.currentIndex) return;
 
-      const submittedAt =
-        reason === "timeout" && state.endsAt
-          ? state.endsAt
-          : new Date(getNow()).toISOString();
+        set({ currentIndex: clamped });
+        syncDraft();
+      },
 
-      const result = gradeExam({
-        test: state.test,
-        questionOrder: state.questionOrder,
-        answers: state.answers,
-        studentName: state.studentName,
-        startedAt: state.startedAt,
-        submittedAt,
-        submitReason: reason,
-      });
+      goNext: () => {
+        const state = get();
+        state.goToQuestion(state.currentIndex + 1);
+      },
 
-      const submittedRecord: ExamSubmittedRecord = {
-        version: 1,
-        status: "submitted",
-        token: state.test.token,
-        result,
-        attemptCount: state.attemptCount,
-      };
-      const saved = saveStoredExam(state.test.token, submittedRecord, deps.storage);
+      goPrev: () => {
+        const state = get();
+        state.goToQuestion(state.currentIndex - 1);
+      },
 
-      set({
-        phase: "submitted",
-        result,
-        storageWarning: !saved,
-      });
-    },
+      submitExam: (reason: SubmitReason = "manual") => {
+        const state = get();
+        if (state.phase !== "taking" || !state.test || !state.startedAt) return;
 
-    retakeExam: () => {
-      const state = get();
-      if (state.phase !== "submitted" || !state.test || !state.test.settings.allowRetake) {
-        return;
-      }
+        const submittedAt =
+          reason === "timeout" && state.endsAt
+            ? state.endsAt
+            : new Date(getNow()).toISOString();
 
-      clearStoredExam(state.test.token, deps.storage);
+        const result = gradeExam({
+          test: state.test,
+          questionOrder: state.questionOrder,
+          answers: state.answers,
+          studentName: state.studentName,
+          startedAt: state.startedAt,
+          submittedAt,
+          submitReason: reason,
+        });
 
-      set({
-        phase: "intro",
-        questionOrder: [],
-        optionOrders: {},
-        answers: {},
-        flaggedIds: [],
-        currentIndex: 0,
-        startedAt: null,
-        endsAt: null,
-        result: null,
-        storageWarning: false,
-      });
-    },
+        const submittedRecord: ExamSubmittedRecord = {
+          version: 2,
+          status: "submitted",
+          token: state.test.token,
+          result,
+          attemptCount: state.attemptCount,
+        };
+        const saved = saveStoredExam(state.test.token, submittedRecord, deps.storage);
 
-    reset: () => {
-      requestSeq += 1;
-      set({ ...INITIAL_DATA });
-    },
+        set({
+          phase: "submitted",
+          result,
+          storageWarning: !saved,
+        });
+      },
+
+      retakeExam: () => {
+        const state = get();
+        if (state.phase !== "submitted" || !state.test || !state.test.settings.allowRetake) {
+          return;
+        }
+
+        clearStoredExam(state.test.token, deps.storage);
+
+        set({
+          phase: "intro",
+          questionOrder: [],
+          optionOrders: {},
+          answers: {},
+          flaggedIds: [],
+          currentIndex: 0,
+          startedAt: null,
+          endsAt: null,
+          result: null,
+          storageWarning: false,
+        });
+      },
+
+      reset: () => {
+        requestSeq += 1;
+        set({ ...INITIAL_DATA });
+      },
     };
   });
 }

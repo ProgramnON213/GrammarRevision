@@ -1,9 +1,21 @@
-import { useState, type FormEvent } from "react";
-import { ArrowLeft, BookCheck, Clock, FileQuestion, Play, RotateCcw } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  Award,
+  BookCheck,
+  BookOpen,
+  Clock,
+  FileQuestion,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import type { LoadedTest } from "@/types/test";
+import { getQuestionPoints } from "@/utils/questionValidation";
+import { formatPoints, roundPoints } from "@/utils/examSession";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import { RichContent } from "@/components/rich/RichContent";
 
 type ExamIntroProps = {
   test: LoadedTest;
@@ -15,11 +27,23 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
   const [name, setName] = useState(initialStudentName);
   const [nameError, setNameError] = useState<string | null>(null);
 
+  const { totalPoints, hasMoet4TrueFalse } = useMemo(() => {
+    let sum = 0;
+    let hasMoet4 = false;
+    for (const item of test.questions) {
+      sum += getQuestionPoints(item.question);
+      if (item.question.type === "true_false" && item.question.statements.length === 4) {
+        hasMoet4 = true;
+      }
+    }
+    return { totalPoints: roundPoints(sum), hasMoet4TrueFalse: hasMoet4 };
+  }, [test.questions]);
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const started = onStart(name);
     if (!started && test.settings.requireStudentName) {
-      setNameError("Please enter your full name before starting the test.");
+      setNameError("Vui lòng nhập họ và tên trước khi bắt đầu làm bài.");
       return;
     }
     setNameError(null);
@@ -33,37 +57,45 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
           className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--muted)] transition hover:text-[color:var(--ink)]"
         >
           <ArrowLeft size={14} aria-hidden="true" />
-          <span>Enter a different code</span>
+          <span>Nhập mã đề khác</span>
         </a>
       </div>
 
       <Card className="p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
+          {test.subject && (
+            <Pill className="font-medium text-[color:var(--ink)]">
+              <BookOpen size={14} aria-hidden="true" />
+              <span>{test.subject}</span>
+            </Pill>
+          )}
           <Pill>
             <FileQuestion size={14} aria-hidden="true" />
-            <span>
-              {test.questions.length} {test.questions.length === 1 ? "question" : "questions"}
-            </span>
+            <span>{test.questions.length} câu hỏi</span>
+          </Pill>
+          <Pill>
+            <Award size={14} aria-hidden="true" />
+            <span>Tổng {formatPoints(totalPoints)} điểm</span>
           </Pill>
           <Pill>
             <Clock size={14} aria-hidden="true" />
             <span>
               {test.settings.timeLimitMinutes !== null
-                ? `${test.settings.timeLimitMinutes} min time limit`
-                : "Untimed"}
+                ? `${test.settings.timeLimitMinutes} phút`
+                : "Không giới hạn thời gian"}
             </span>
           </Pill>
           <Pill>
             <BookCheck size={14} aria-hidden="true" />
             <span>
               {test.settings.showExplanations
-                ? "Explanations shown after submit"
-                : "Score only after submit"}
+                ? "Xem đáp án & lời giải sau khi nộp"
+                : "Chỉ xem điểm sau khi nộp"}
             </span>
           </Pill>
           <Pill>
             <RotateCcw size={14} aria-hidden="true" />
-            <span>{test.settings.allowRetake ? "Retakes allowed" : "Single attempt"}</span>
+            <span>{test.settings.allowRetake ? "Cho phép làm lại" : "Chỉ làm 1 lần"}</span>
           </Pill>
         </div>
 
@@ -71,21 +103,30 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
           {test.title}
         </h1>
         {test.description && (
-          <p className="mt-2 text-sm leading-relaxed text-[color:var(--muted)]">
-            {test.description}
-          </p>
+          <RichContent
+            content={test.description}
+            className="mt-2 text-sm leading-relaxed text-[color:var(--muted)]"
+          />
         )}
 
         <div className="mt-6 rounded-xl bg-black/[0.03] p-4 text-xs leading-relaxed text-[color:var(--muted)] ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
-          <p className="font-medium text-[color:var(--ink)]">Before you begin</p>
+          <p className="font-medium text-[color:var(--ink)]">Lưu ý trước khi làm bài</p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
-            <li>Answer all questions at your own pace and jump freely using the question grid.</li>
-            <li>Your progress saves automatically in this browser if the page refreshes.</li>
+            <li>
+              Bạn có thể chuyển đổi tự do giữa các câu hỏi bằng bảng danh sách câu hỏi bên cạnh.
+            </li>
+            <li>Bài làm được tự động lưu tạm trên trình duyệt nếu trang bị tải lại.</li>
             <li>
               {test.settings.timeLimitMinutes !== null
-                ? `Once you start, the ${test.settings.timeLimitMinutes}-minute countdown cannot be paused and will auto-submit at 00:00.`
-                : "There is no time limit. Click Submit Test whenever you are ready."}
+                ? `Khi bắt đầu, đồng hồ đếm ngược ${test.settings.timeLimitMinutes} phút sẽ chạy liên tục và tự động nộp bài khi về 00:00.`
+                : "Bài thi không giới hạn thời gian. Nhấn Nộp bài khi bạn đã hoàn tất."}
             </li>
+            {hasMoet4TrueFalse && (
+              <li>
+                Câu Đúng / Sai tính điểm lũy tiến theo chuẩn Bộ GD&amp;ĐT 2025 (đúng 1 ý: 10%, 2 ý:
+                25%, 3 ý: 50%, 4 ý: 100%).
+              </li>
+            )}
           </ul>
         </div>
 
@@ -96,7 +137,7 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
                 htmlFor="student-name-input"
                 className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
               >
-                Full name <span className="text-[color:var(--accent-2)]">*</span>
+                Họ và tên <span className="text-[color:var(--accent-2)]">*</span>
               </label>
               <input
                 id="student-name-input"
@@ -107,7 +148,7 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
                   setName(event.target.value);
                   if (nameError) setNameError(null);
                 }}
-                placeholder="Enter your full name"
+                placeholder="Nhập họ và tên của bạn"
                 autoComplete="name"
                 aria-required="true"
                 aria-invalid={nameError ? "true" : "false"}
@@ -128,7 +169,7 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
 
           <Button type="submit" className="w-full py-2.5">
             <Play size={16} aria-hidden="true" />
-            <span>Start test</span>
+            <span>Bắt đầu làm bài</span>
           </Button>
         </form>
       </Card>
