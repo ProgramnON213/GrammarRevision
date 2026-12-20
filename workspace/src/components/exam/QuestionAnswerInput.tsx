@@ -5,6 +5,16 @@ import { cn } from "@/lib/utils";
 import { RichContent } from "@/components/rich/RichContent";
 
 const OPTION_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+const OPTION_BUTTON_BASE =
+  "flex w-full items-center gap-3.5 rounded-xl px-4 py-3.5 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]";
+const OPTION_BUTTON_SELECTED =
+  "bg-[color:var(--ink)] text-[color:var(--paper)] shadow-[0_10px_24px_rgba(20,18,16,0.16)]";
+const OPTION_BUTTON_IDLE =
+  "bg-white/60 text-[color:var(--ink)] ring-1 ring-[color:var(--border)] hover:bg-black/[0.04] dark:bg-white/5 dark:hover:bg-white/10";
+const OPTION_BADGE_BASE =
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold";
+const OPTION_BADGE_SELECTED = "bg-[color:var(--paper)]/15 text-[color:var(--paper)]";
+const OPTION_BADGE_IDLE = "bg-black/5 text-[color:var(--muted)] dark:bg-white/10";
 
 type QuestionAnswerInputProps = {
   questionId: QuestionId;
@@ -48,19 +58,14 @@ export default function QuestionAnswerInput({
               aria-checked={isSelected}
               onClick={() => onSelectMcq(option)}
               className={cn(
-                "flex w-full items-center gap-3.5 rounded-xl px-4 py-3.5 text-left text-sm transition",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]",
-                isSelected
-                  ? "bg-[color:var(--ink)] text-[color:var(--paper)] shadow-[0_10px_24px_rgba(20,18,16,0.16)]"
-                  : "bg-white/60 text-[color:var(--ink)] ring-1 ring-[color:var(--border)] hover:bg-black/[0.04] dark:bg-white/5 dark:hover:bg-white/10"
+                OPTION_BUTTON_BASE,
+                isSelected ? OPTION_BUTTON_SELECTED : OPTION_BUTTON_IDLE
               )}
             >
               <span
                 className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold",
-                  isSelected
-                    ? "bg-[color:var(--paper)]/15 text-[color:var(--paper)]"
-                    : "bg-black/5 text-[color:var(--muted)] dark:bg-white/10"
+                  OPTION_BADGE_BASE,
+                  isSelected ? OPTION_BADGE_SELECTED : OPTION_BADGE_IDLE
                 )}
               >
                 {badge}
@@ -109,11 +114,8 @@ export default function QuestionAnswerInput({
                 aria-checked={isSelected}
                 onClick={() => onToggleMultiSelect(option)}
                 className={cn(
-                  "flex w-full items-center gap-3.5 rounded-xl px-4 py-3.5 text-left text-sm transition",
-                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]",
-                  isSelected
-                    ? "bg-[color:var(--ink)] text-[color:var(--paper)] shadow-[0_10px_24px_rgba(20,18,16,0.16)]"
-                    : "bg-white/60 text-[color:var(--ink)] ring-1 ring-[color:var(--border)] hover:bg-black/[0.04] dark:bg-white/5 dark:hover:bg-white/10"
+                  OPTION_BUTTON_BASE,
+                  isSelected ? OPTION_BUTTON_SELECTED : OPTION_BUTTON_IDLE
                 )}
               >
                 <span
@@ -129,10 +131,8 @@ export default function QuestionAnswerInput({
                 </span>
                 <span
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-semibold",
-                    isSelected
-                      ? "bg-[color:var(--paper)]/15 text-[color:var(--paper)]"
-                      : "bg-black/5 text-[color:var(--muted)] dark:bg-white/10"
+                    OPTION_BADGE_BASE,
+                    isSelected ? OPTION_BADGE_SELECTED : OPTION_BADGE_IDLE
                   )}
                 >
                   {badge}

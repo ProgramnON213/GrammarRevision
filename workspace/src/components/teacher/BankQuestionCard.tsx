@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
-import type { ParsedQuestion, QuestionType } from "@/types/grammar";
-import { getQuestionPoints } from "@/utils/questionValidation";
+import type { ParsedQuestion } from "@/types/grammar";
+import { getQuestionPoints, getQuestionTypeLabel } from "@/utils/questionValidation";
 import { formatPoints } from "@/utils/examSession";
 import { RichContent } from "@/components/rich/RichContent";
 import { cn } from "@/lib/utils";
@@ -11,17 +11,6 @@ type BankQuestionCardProps = {
   isSelected: boolean;
   onToggle: (item: ParsedQuestion) => void;
 };
-
-function getQuestionTypeBadge(type: QuestionType): string {
-  switch (type) {
-    case "mcq":
-      return "Trắc nghiệm";
-    case "multi_select":
-      return "Chọn nhiều";
-    case "true_false":
-      return "Đúng / Sai";
-  }
-}
 
 export default function BankQuestionCard({
   item,
@@ -50,7 +39,7 @@ export default function BankQuestionCard({
               </span>
             )}
             <span className="rounded bg-[color:var(--accent)]/15 px-1.5 py-0.5 font-medium text-[color:var(--accent)]">
-              {getQuestionTypeBadge(q.type)}
+              {getQuestionTypeLabel(q.type, "short")}
             </span>
             <span className="rounded bg-black/5 px-1.5 py-0.5 font-medium dark:bg-white/10">
               {q.category}

@@ -8,10 +8,10 @@ import {
   RefreshCw,
   Send,
 } from "lucide-react";
-import type { Question, QuestionId, QuestionType } from "@/types/grammar";
+import type { Question, QuestionId } from "@/types/grammar";
 import type { TestLoadErrorCode } from "@/types/test";
 import { useExamStore } from "@/stores/useExamStore";
-import { getQuestionPoints } from "@/utils/questionValidation";
+import { getQuestionPoints, getQuestionTypeLabel } from "@/utils/questionValidation";
 import { formatPoints, getAnswerProgressStatus } from "@/utils/examSession";
 import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
@@ -50,17 +50,6 @@ function getLocalizedError(errorCode: TestLoadErrorCode | null): {
         title: "Không thể tải đề thi",
         message: "Lỗi kết nối mạng. Vui lòng kiểm tra đường truyền và thử lại.",
       };
-  }
-}
-
-function getQuestionTypeLabel(type: QuestionType): string {
-  switch (type) {
-    case "mcq":
-      return "Trắc nghiệm";
-    case "multi_select":
-      return "Chọn nhiều đáp án";
-    case "true_false":
-      return "Đúng / Sai";
   }
 }
 

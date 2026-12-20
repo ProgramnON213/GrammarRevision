@@ -22,6 +22,30 @@ export default defineConfig(({ command }) => ({
   base: "./",
   build: {
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, "/");
+          if (
+            normalized.includes("/node_modules/react/") ||
+            normalized.includes("/node_modules/react-dom/") ||
+            normalized.includes("/node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+          if (normalized.includes("/node_modules/katex/")) {
+            return "katex-vendor";
+          }
+          if (
+            normalized.includes("/node_modules/marked/") ||
+            normalized.includes("/node_modules/dompurify/")
+          ) {
+            return "rich-markdown";
+          }
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     fs: {
@@ -30,15 +54,7 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     ...(command === "serve" ? [devTeacherSavePlugin()] : []),
-    react(
-      command === "serve"
-        ? {
-            babel: {
-              plugins: ["react-dev-locator"],
-            },
-          }
-        : undefined
-    ),
+    react(),
     tsconfigPaths(),
   ],
 }));

@@ -1,5 +1,5 @@
 import { CheckCircle2, MinusCircle, XCircle } from "lucide-react";
-import type { QuestionType } from "@/types/grammar";
+import { getQuestionTypeLabel } from "@/utils/questionValidation";
 import { formatPoints, type GradedItemStatus, type GradedQuestion } from "@/utils/examSession";
 import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
@@ -10,17 +10,6 @@ type ScorecardReviewItemProps = {
   item: GradedQuestion;
   number: number;
 };
-
-function getQuestionTypeLabel(type: QuestionType): string {
-  switch (type) {
-    case "mcq":
-      return "Trắc nghiệm";
-    case "multi_select":
-      return "Chọn nhiều đáp án";
-    case "true_false":
-      return "Đúng / Sai";
-  }
-}
 
 function getStatusMeta(status: GradedItemStatus): {
   label: string;

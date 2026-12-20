@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -37,13 +37,17 @@ export default function ExamScorecard({ result, settings, onRetake }: ExamScorec
   const { copied, copy } = useCopyFeedback();
 
   const notFullCount = result.totalQuestions - result.correctCount;
-  const visibleItems = result.items
-    .map((item, idx) => ({ item, number: idx + 1 }))
-    .filter(({ item }) => {
-      if (filter === "not_full") return !item.correct;
-      if (filter === "correct") return item.correct;
-      return true;
-    });
+  const visibleItems = useMemo(
+    () =>
+      result.items
+        .map((item, idx) => ({ item, number: idx + 1 }))
+        .filter(({ item }) => {
+          if (filter === "not_full") return !item.correct;
+          if (filter === "correct") return item.correct;
+          return true;
+        }),
+    [result.items, filter]
+  );
 
   function handleCopySummary() {
     void copy(formatSummaryText(result));

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Search, Shuffle, Trash2, X } from "lucide-react";
 import type { ParsedQuestion, QuestionId, QuestionType } from "@/types/grammar";
-import { getQuestionPoints } from "@/utils/questionValidation";
+import { getQuestionPoints, getQuestionTypeLabel } from "@/utils/questionValidation";
 import { formatPoints } from "@/utils/examSession";
 import { pickRandomQuestions, summarizeSelectedQuestions } from "@/utils/teacherBuilder";
 import Card from "@/components/ui/Card";
@@ -28,17 +28,6 @@ const UNASSIGNED_SUBJECT = "__UNASSIGNED__";
 const SELECT_CLASS =
   "mt-1.5 w-full rounded-xl bg-white/80 px-3 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-[#191816]";
 
-function getQuestionTypeShort(type: QuestionType): string {
-  switch (type) {
-    case "mcq":
-      return "Trắc nghiệm";
-    case "multi_select":
-      return "Chọn nhiều";
-    case "true_false":
-      return "Đúng / Sai";
-  }
-}
-
 function getSearchableText(q: ParsedQuestion["question"]): string {
   const parts = [q.subject ?? "", q.category, q.subcategory, q.question, q.explanation];
   if (q.type === "true_false") {
@@ -56,12 +45,12 @@ function getCompactStemPreview(raw: string): string {
     .replace(/```mermaid[\s\S]*?```/gi, "[Sơ đồ Mermaid]")
     .replace(/```svg[\s\S]*?```/gi, "[Hình vẽ SVG]")
     .replace(/<svg[\s\S]*?<\/svg>/gi, "[Hình vẽ SVG]");
-  const firstNonEmpty =
+  return (
     withoutFences
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .find((line) => line.length > 0 && !line.startsWith("|")) ?? raw;
-  return firstNonEmpty.length > 140 ? `${firstNonEmpty.slice(0, 140)}…` : firstNonEmpty;
+      .find((line) => line.length > 0 && !line.startsWith("|")) ?? raw
+  );
 }
 
 export default function QuestionPicker({
@@ -133,6 +122,14 @@ export default function QuestionPicker({
     return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
   }, [bankQuestions, matchesSubject, category]);
 
+  const searchableTextById = useMemo(() => {
+    const map = new Map<QuestionId, string>();
+    for (const item of bankQuestions) {
+      map.set(item.id, getSearchableText(item.question));
+    }
+    return map;
+  }, [bankQuestions]);
+
   const filteredQuestions = useMemo(() => {
     const query = search.trim().toLowerCase();
     return bankQuestions.filter((item) => {
@@ -141,9 +138,9 @@ export default function QuestionPicker({
       if (category !== "ALL" && item.question.category !== category) return false;
       if (subcategory !== "ALL" && item.question.subcategory !== subcategory) return false;
       if (!query) return true;
-      return getSearchableText(item.question).includes(query);
+      return (searchableTextById.get(item.id) ?? "").includes(query);
     });
-  }, [bankQuestions, matchesSubject, typeFilter, category, subcategory, search]);
+  }, [bankQuestions, matchesSubject, typeFilter, category, subcategory, search, searchableTextById]);
 
   const unselectedFilteredCount = useMemo(
     () => filteredQuestions.filter((item) => !selectedIdSet.has(item.id)).length,
@@ -479,7 +476,7 @@ export default function QuestionPicker({
                       />
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--muted)]">
-                      <span>{getQuestionTypeShort(item.question.type)}</span>
+                      <span>{getQuestionTypeLabel(item.question.type, "short")}</span>
                       <span>·</span>
                       <span>{formatPoints(getQuestionPoints(item.question))} điểm</span>
                       {item.question.subject && (

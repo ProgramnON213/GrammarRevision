@@ -66,7 +66,7 @@ export default function TeacherBuilder() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
   const { copied: copiedLink, copy: copyShareUrl } = useCopyFeedback();
 
-  const subjectSuggestions = useMemo(() => {
+  const { subjectSuggestions, bankSubjectCount } = useMemo(() => {
     const set = new Set<string>();
     for (const item of bank.questions) {
       const subj = item.question.subject?.trim();
@@ -74,16 +74,7 @@ export default function TeacherBuilder() {
     }
     const sorted = Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
     if (!set.has("Tổng hợp")) sorted.push("Tổng hợp");
-    return sorted;
-  }, [bank.questions]);
-
-  const bankSubjectCount = useMemo(() => {
-    const set = new Set<string>();
-    for (const item of bank.questions) {
-      const subj = item.question.subject?.trim();
-      if (subj) set.add(subj);
-    }
-    return set.size;
+    return { subjectSuggestions: sorted, bankSubjectCount: set.size };
   }, [bank.questions]);
 
   const summary = useMemo(

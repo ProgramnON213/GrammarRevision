@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Flag } from "lucide-react";
 import type { Question, QuestionId } from "@/types/grammar";
 import {
@@ -25,18 +26,20 @@ export default function QuestionPalette({
   flaggedIds,
   onSelectQuestion,
 }: QuestionPaletteProps) {
-  const flaggedSet = new Set(flaggedIds);
+  const flaggedSet = useMemo(() => new Set(flaggedIds), [flaggedIds]);
 
-  let completedCount = 0;
-  let hasTrueFalse = false;
-  for (const id of questionOrder) {
-    const q = questionMap.get(id);
-    if (!q) continue;
-    if (q.type === "true_false") hasTrueFalse = true;
-    if (getAnswerProgressStatus(q, answers[id]) === "complete") {
-      completedCount += 1;
-    }
-  }
+  const { entries, completedCount, hasTrueFalse } = useMemo(() => {
+    let completed = 0;
+    let tfPresent = false;
+    const computed = questionOrder.map((id) => {
+      const q = questionMap.get(id);
+      if (q?.type === "true_false") tfPresent = true;
+      const status = q ? getAnswerProgressStatus(q, answers[id]) : "unanswered";
+      if (status === "complete") completed += 1;
+      return { id, question: q, status };
+    });
+    return { entries: computed, completedCount: completed, hasTrueFalse: tfPresent };
+  }, [questionOrder, questionMap, answers]);
 
   return (
     <Card className="p-4">
@@ -49,10 +52,8 @@ export default function QuestionPalette({
 
       <nav aria-label="Danh sách câu hỏi" className="mt-3">
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-8 lg:grid-cols-5">
-          {questionOrder.map((id, index) => {
-            const q = questionMap.get(id);
+          {entries.map(({ id, question: q, status }, index) => {
             const isCurrent = index === currentIndex;
-            const status = q ? getAnswerProgressStatus(q, answers[id]) : "unanswered";
             const isFlagged = flaggedSet.has(id);
 
             let statusText = "chưa làm";
