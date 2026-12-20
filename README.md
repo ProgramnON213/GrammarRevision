@@ -1,6 +1,6 @@
 # Azota-Style Multi-Subject Test Platform
 
-A static, link-isolated testing web app deployed on GitHub Pages (originally built for English grammar revision and evolving in V2 to support multiple subjects, rich academic content, and multiple question types). Students only access individual tests through direct links (`#/t/<token>`), while teachers compose tests locally from `exercise/<subject>/*.json` in Vite dev mode (`#/teacher`).
+A static, link-isolated Vietnamese multi-subject testing web app deployed on GitHub Pages (originally built for English grammar revision and evolved in V2 to support multiple subjects, rich academic content, and three auto-graded question types: single-choice MCQ, multi-select MCQ, and Vietnamese `"Đúng / Sai"` with MOET 2025 progressive scoring). Students only access individual tests through direct links (`#/t/<token>`), while teachers compose tests locally from `exercise/<subject>/*.json` in Vite dev mode (`#/teacher`).
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ Run all commands from `workspace/`:
 
 ## Architecture & Decisions
 
-The platform is organized into modular capabilities documented in [spec/capability-map.md](spec/capability-map.md) (V1: `test-package`, `exam-runner`, dev-only `teacher-builder`; V2 foundations implemented: `rich-content`, `test-package-v2`; V2 UI modules planned: `exam-runner-v2`, `teacher-builder-v2`). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
+The platform is organized into modular capabilities documented in [spec/capability-map.md](spec/capability-map.md) (V1: `test-package`, `exam-runner`, dev-only `teacher-builder`; V2 — all implemented: `rich-content`, `test-package-v2`, `exam-runner-v2`, `teacher-builder-v2`). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
 
 - [ADR-001: Static Link-Isolated Test Delivery on GitHub Pages](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) — Hash URLs, per-token static JSON fetches, zero public catalog, SPA fallback handling, and capability-URL limits.
 - [ADR-002: Dev-Only Teacher Builder and Production Bundle Isolation](docs/decisions/ADR-002-dev-only-teacher-builder-and-bundle-isolation.md) — `import.meta.env.DEV` tree-shaking, `command === "serve"` gating, and hardened `POST /__dev/save-test` middleware.
@@ -44,12 +44,13 @@ The platform is organized into modular capabilities documented in [spec/capabili
 - [ADR-004: Native `hashchange` Router](docs/decisions/ADR-004-native-hashchange-router.md) — Replacing `react-router-dom` with a lightweight `useHashRoute` hook (`-39 kB` raw / `-13.7 kB` gzip).
 - [ADR-005: Client-Side Rich-Content Rendering Pipeline with KaTeX/mhchem, DOMPurify, and Lazy Mermaid](docs/decisions/ADR-005-rich-content-pipeline-and-lazy-mermaid.md) — Placeholder-protected LaTeX + `mhchem` before `marked` GFM parsing, unified `DOMPurify` XSS boundary for HTML/MathML/SVG, dynamic-only Mermaid loading, and `jsdom` test rationale.
 - [ADR-006: Backward-Compatible Multi-Type Question Union and Nested Subject Banks](docs/decisions/ADR-006-backward-compatible-multi-type-question-schema.md) — Discriminated union (`mcq`, `multi_select`, `true_false`), zero-edit V1 compatibility, stable MCQ IDs, `TestVersion = 1 | 2`, and recursive `exercise/<subject>/*.json` banks.
+- [ADR-007: Multi-Type MOET 2025 Weighted Grading and `azota-exam-v2` Storage](docs/decisions/ADR-007-multi-type-moet-grading-and-storage-v2.md) — Discriminated `StudentAnswer`, MOET 2025 progressive Đúng/Sai scoring (`0/10/25/50/100%`), weighted 10-point normalization with V1 parity, canonical Đúng/Sai ordering, and `azota-exam-v2:<token>` validation.
 
 ## Project Map
 
 - **Context, Specs & Decisions**
   - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
-  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-006`)
+  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-007`)
   - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
   - `spec/SPEC-*.md` — Per-module specifications and V2 delta specs
   - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)
@@ -64,8 +65,8 @@ The platform is organized into modular capabilities documented in [spec/capabili
   - `src/stores/` — Zustand exam state machine (`useExamStore.ts` + `.test.ts`)
   - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`)
   - `src/components/rich/` — XSS-safe `<RichContent />` and lazy-loaded `<MermaidDiagram />` components
-  - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
-  - `src/components/teacher/` — Dev-only builder UI (`TestMetadataForm`, `QuestionPicker`)
+  - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`, `ScorecardReviewItem`)
+  - `src/components/teacher/` — Dev-only builder UI (`TestMetadataForm`, `QuestionPicker`, `BankQuestionCard`)
   - `src/pages/` — Route views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 
 ## Tech Stack

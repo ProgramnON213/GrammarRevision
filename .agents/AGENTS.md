@@ -1,6 +1,6 @@
-# Project Rules: Azota-Style Grammar Test Platform
+# Project Rules: Azota-Style Multi-Subject Test Platform
 
-This project is a static, link-isolated English grammar testing web app deployed on GitHub Pages. Students can only take tests via direct test links (`#/t/<token>`); teachers compose tests locally from `exercise/*.json` using a dev-only builder (`#/teacher`).
+This project is a static, link-isolated Vietnamese multi-subject testing web app deployed on GitHub Pages (originally built for English grammar revision, now supporting Math, Chemistry, English, and custom subjects with rich content and `mcq`/`multi_select`/`true_false` questions). Students can only take tests via direct test links (`#/t/<token>`); teachers compose tests locally from `exercise/<subject>/*.json` using a dev-only builder (`#/teacher`).
 
 ## Context Hierarchy
 
@@ -31,7 +31,7 @@ Run all commands from `workspace/`:
 ## Project Structure
 
 - `spec/` — Approved capability map and per-module specifications (`SPEC-<module>.md`)
-- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-006`)
+- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-007`)
 - `tasks/` — Technical implementation plans (`plan.md`) and task checklists (`todo.md`)
 - `exercise/` — Authoritative multi-subject teacher question bank JSON files (`exercise/<subject>/*.json`, plus flat fallback; never bundled into production)
 - `workspace/public/tests/` — Published static test packages (`<token>.json`), fetched on demand at runtime
@@ -42,8 +42,8 @@ Run all commands from `workspace/`:
 - `workspace/src/stores/` — Zustand state stores (selective selectors only)
 - `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`)
 - `workspace/src/components/rich/` — XSS-safe rich content & lazy Mermaid diagram renderers (`RichContent.tsx`, `MermaidDiagram.tsx`)
-- `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`)
-- `workspace/src/components/teacher/` — Dev-only teacher builder components (`TestMetadataForm`, `QuestionPicker`)
+- `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`, `ScorecardReviewItem`)
+- `workspace/src/components/teacher/` — Dev-only teacher builder components (`TestMetadataForm`, `QuestionPicker`, `BankQuestionCard`)
 - `workspace/src/pages/` — Route-level views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 
 ## Architectural Invariants
@@ -66,6 +66,7 @@ Run all commands from `workspace/`:
    ```
 5. **Deterministic Question IDs:** Compute IDs via `buildQuestionId(q)` — preserving the exact V1 key `q_fnv1aBase36(normalize(category)|normalize(subcategory)|normalize(question))` for `mcq` and prefixing `${q.type}|` for `multi_select` and `true_false`.
 6. **Rich-Content Safety & Lazy Mermaid:** All Markdown/LaTeX/SVG/Mermaid output must pass through `sanitizeRichHtml()` (`DOMPurify`), and `mermaid` must only be imported dynamically (`import("mermaid")`) inside `workspace/src/utils/mermaidRenderer.ts` (see `ADR-005`).
+7. **Multi-Type MOET 2025 Grading & Storage V2:** Exam answers use the discriminated `StudentAnswer` union (`mcq`, `multi_select`, `true_false`) persisted under `azota-exam-v2:<token>` (`version: 2`); 4-statement `true_false` items follow MOET 2025 progressive scoring (`0/10/25/50/100%`) and preserve canonical `a/b/c/d` ordering even when `shuffleOptions: true` (see `ADR-007`).
 
 ## Code Conventions
 
@@ -77,7 +78,7 @@ Run all commands from `workspace/`:
 - Use selective Zustand selectors in components to prevent unnecessary re-renders:
   ```tsx
   const phase = useExamStore((s) => s.phase);
-  const selectAnswer = useExamStore((s) => s.selectAnswer);
+  const selectMcqAnswer = useExamStore((s) => s.selectMcqAnswer);
   ```
 
 ## Boundaries

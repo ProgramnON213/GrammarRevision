@@ -69,5 +69,5 @@ test-package-v2 ──┼──→ teacher-builder-v2
 
 - `spec/SPEC-rich-content.md` — Module spec for `rich-content` *(implemented)*
 - `spec/SPEC-test-package-v2.md` — Delta spec for `test-package-v2` *(implemented)*
-- `spec/SPEC-exam-runner-v2.md` — Delta spec for `exam-runner-v2` *(pending)*
-- `spec/SPEC-teacher-builder-v2.md` — Delta spec for `teacher-builder-v2` *(pending)*
+- `spec/SPEC-exam-runner-v2.md` — Delta spec for `exam-runner-v2` *(implemented)*
+- `spec/SPEC-teacher-builder-v2.md` — Delta spec for `teacher-builder-v2` *(implemented)*

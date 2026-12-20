@@ -1,119 +1,130 @@
-# Task Checklist: `test-package-v2` (Multi-Type & Multi-Subject Question Contract)
+# Task Checklist: `teacher-builder-v2` (Multi-Subject Filtering, Rich Preview & Vietnamese Teacher Builder)
 
-Source plan: `tasks/plan.md` | Source spec: `spec/SPEC-test-package-v2.md`
+Source plan: `tasks/plan.md` | Source spec: `spec/SPEC-teacher-builder-v2.md`
 
 ---
 
-## Task 1: Define multi-type types and implement validation/normalization (TDD)
+## Task 1: Multi-subject bank loader & subject inference (TDD)
 
-**Description:** Update `workspace/src/types/grammar.ts` (discriminated union `McqQuestion | MultiSelectQuestion | TrueFalseQuestion`, `TrueFalseStatement`, `subject`, `points`) and `workspace/src/types/test.ts` (`TestVersion = 1 | 2`, `subject`). Using TDD, update `workspace/src/utils/questionValidation.ts` and `workspace/src/utils/questionValidation.test.ts` to validate and normalize all 3 question types, enforce unique `options` on both `mcq` and `multi_select`, auto-assign `a/b/c/d` statement IDs when omitted, preserve V1 MCQ `QuestionId`s, and add `getQuestionPoints()` and `inferSubjectFromPath()`.
+**Description:** Using TDD, extract `buildTeacherBankFromEntries()` in `workspace/src/utils/teacherBank.ts` and pass `{ defaultSubject: inferSubjectFromPath(label) }` into `parseQuestionsValue()` so nested banks under `exercise/<subject>/*.json` inherit Vietnamese subject names while respecting explicit per-question `subject` overrides. Add `workspace/src/utils/teacherBank.test.ts`.
 
 **Acceptance criteria:**
-- [x] `grammar.ts` exports `QuestionType`, `QuestionBase`, `McqQuestion`, `MultiSelectQuestion`, `TrueFalseStatement`, `TrueFalseQuestion`, and `Question`.
-- [x] `test.ts` exports `TestVersion = 1 | 2` and adds optional `subject?: string` on `TestDefinition` and `subject: string` on `LoadedTest`.
-- [x] `questionValidation.ts` exports `DEFAULT_QUESTION_POINTS`, `MAX_QUESTION_POINTS`, `getQuestionPoints`, `inferSubjectFromPath`, `normalizeQuestion`, `validateQuestion`, `buildQuestionId`, `parseQuestionsText`, and `parseQuestionsValue` matching `spec/SPEC-test-package-v2.md`.
-- [x] Omitted `type` normalizes to `"mcq"` with exact V1 `QuestionId`; `multi_select` and `true_false` prefix `type|` in `buildQuestionId()`; duplicate `options` are rejected for both `mcq` and `multi_select`.
-- [x] `questionValidation.test.ts` covers all valid and invalid cases for `mcq`, `multi_select`, `true_false`, `points`, `subject`, `inferSubjectFromPath`, and ID stability.
+- [x] `buildTeacherBankFromEntries()` infers `"Tiếng Anh"`, `"Toán"`, `"Hóa học"`, etc. from relative bank paths (`english/*.json`, `math/*.json`, `chemistry/*.json`), leaves root-level banks without a default subject, and preserves explicit per-question `subject` overrides.
+- [x] Deduplicates questions by deterministic `QuestionId` and collects `ParseIssue`s without dropping valid questions.
+- [x] `loadTeacherQuestionBank()` delegates to `buildTeacherBankFromEntries()`.
+- [x] `teacherBank.test.ts` passes all unit tests.
 
 **Verification:**
-- [x] Focused tests pass: `npm run test -- questionValidation` (from `workspace/`)
+- [x] Focused tests pass: `npm run test -- teacherBank` (from `workspace/`)
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `workspace/src/types/grammar.ts`
-- `workspace/src/types/test.ts`
-- `workspace/src/utils/questionValidation.ts`
-- `workspace/src/utils/questionValidation.test.ts`
-
-**Estimated scope:** Medium (4 files)
-
----
-
-## Task 2: Update `testPackage.ts` for `version: 1 | 2` and `subject`, and expand tests
-
-**Description:** Using TDD, update `parseTestDefinition()` in `workspace/src/utils/testPackage.ts` to accept `version: 1 | 2`, validate optional `subject` (`<= 80` chars, normalized to `""` on `LoadedTest`), and propagate `defaultSubject` into `parseQuestionsValue()`. Expand `workspace/src/utils/testPackage.test.ts` with V2 multi-type and `subject` test cases while preserving all V1 test coverage.
-
-**Acceptance criteria:**
-- [x] `parseTestDefinition()` accepts `version: 1` and `version: 2`, rejects any other version, validates optional `subject`, and parses mixed `mcq` + `multi_select` + `true_false` tests.
-- [x] `testPackage.test.ts` verifies V1 compatibility, V2 multi-type parsing, `subject` validation/normalization, invalid `version: 3`, and duplicate question ID rejection across mixed types.
-
-**Verification:**
-- [x] Focused tests pass: `npm run test -- testPackage` (from `workspace/`)
-
-**Dependencies:** Task 1
-
-**Files likely touched:**
-- `workspace/src/utils/testPackage.ts`
-- `workspace/src/utils/testPackage.test.ts`
+- `workspace/src/utils/teacherBank.ts`
+- `workspace/src/utils/teacherBank.test.ts`
 
 **Estimated scope:** Small (2 files)
 
 ---
 
-## Task 3: Add minimal transitional `q.type === "mcq"` guards to V1 call sites & test fixtures
+## Task 2: V2 test assembly (`version: 2`, `subject`), summary helper & middleware V2 test (TDD)
 
-**Description:** Add minimal, non-breaking `q.type === "mcq"` type guards in the 5 existing V1 files that directly access `question.options` or `question.correctAnswer` (`examSession.ts`, `useExamStore.ts`, `TestRunner.tsx`, `ExamScorecard.tsx`, `QuestionPicker.tsx`) and add explicit `type: "mcq"` to typed `Question` literals in V1 unit test files so `tsc -b --noEmit`, `eslint .`, and all existing tests stay 100% green until `exam-runner-v2` and `teacher-builder-v2` land.
+**Description:** Using TDD, update `workspace/src/utils/teacherBuilder.ts` to accept optional `subject?: string` on `TeacherDraftInput`, emit `version: 2` (omitting blank `subject`), and export `summarizeSelectedQuestions()` returning `{ totalQuestions, totalPoints, byType, subjects }`. Expand `workspace/src/utils/teacherBuilder.test.ts` and add a V2 multi-type save test case in `workspace/dev/saveTestMiddleware.test.ts`.
 
 **Acceptance criteria:**
-- [x] V1 source files compile cleanly under `"strict": true` with zero behavior change for existing MCQ tests.
-- [x] All existing unit test suites (`examSession`, `examStorage`, `useExamStore`, `teacherBuilder`, `saveTestMiddleware`, `testPackage`, `questionValidation`, `richContent`, `MermaidDiagram`, `RichContent`) pass.
+- [x] `buildValidatedTestDefinition()` emits `version: 2`, includes trimmed `subject` when non-empty (omits when blank), and validates mixed `mcq` + `multi_select` + `true_false` questions via `parseTestDefinition()`.
+- [x] `summarizeSelectedQuestions()` computes exact `totalQuestions`, rounded `totalPoints`, `byType` counts (`mcq`, `multi_select`, `true_false`), and sorted unique `subjects`.
+- [x] `teacherBuilder.test.ts` and `saveTestMiddleware.test.ts` cover V2 mixed tests and pass 100%.
 
 **Verification:**
-- [x] Full test suite passes: `npm run test` (from `workspace/`)
-- [x] Type check passes: `npm run check` (from `workspace/`)
-- [x] Lint passes: `npm run lint` (from `workspace/`)
+- [x] Focused tests pass: `npm run test -- teacherBank teacherBuilder saveTestMiddleware` (from `workspace/`)
 
-**Dependencies:** Task 1, Task 2
+**Dependencies:** Task 1
 
 **Files likely touched:**
-- `workspace/src/utils/examSession.ts`
-- `workspace/src/stores/useExamStore.ts`
-- `workspace/src/pages/TestRunner.tsx`
-- `workspace/src/components/exam/ExamScorecard.tsx`
+- `workspace/src/utils/teacherBuilder.ts`
+- `workspace/src/utils/teacherBuilder.test.ts`
+- `workspace/dev/saveTestMiddleware.test.ts`
+
+**Estimated scope:** Small-Medium (3 files)
+
+---
+
+## Checkpoint: Pure Builder Engine Green (After Tasks 1–2)
+- [x] `npm run test -- teacherBank teacherBuilder saveTestMiddleware` passes 100%
+
+---
+
+## Task 3: Vietnamese `TestMetadataForm` & live `<RichContent />` `BankQuestionCard`
+
+**Description:** Update `workspace/src/components/teacher/TestMetadataForm.tsx` to full Vietnamese copy and add the optional `"Môn học (tùy chọn)"` input with `<datalist>` suggestions from discovered bank subjects + `"Tổng hợp"`. Create focused, WCAG-compliant `workspace/src/components/teacher/BankQuestionCard.tsx` rendering subject/type/category/points badges, live `<RichContent />` stem & compact answer preview, sibling `"Thêm"` / `"Đã thêm"` and `"Xem chi tiết"` / `"Thu gọn"` buttons, and expandable options/Đúng-Sai statements/explanation preview.
+
+**Acceptance criteria:**
+- [x] `TestMetadataForm` renders Vietnamese headings, inputs, validation feedback, optional `subject` input (`maxLength={80}`) with datalist suggestions, and Vietnamese `TestSettings` descriptions (including Đúng/Sai canonical-order note on `shuffleOptions`).
+- [x] `BankQuestionCard` uses `<article>` with sibling interactive buttons (no nested `<button>` inside `<button>`), renders stems & answers via `<RichContent />`, and toggles full options/statements/explanation preview cleanly.
+
+**Verification:**
+- [x] Verified via `npm run check`, `npm run lint`, and live dev browser walkthrough after Task 4.
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `workspace/src/components/teacher/TestMetadataForm.tsx`
+- `workspace/src/components/teacher/BankQuestionCard.tsx`
+
+**Estimated scope:** Medium (2 files)
+
+---
+
+## Task 4: Multi-subject/type `QuestionPicker` & Vietnamese `TeacherBuilder`
+
+**Description:** Upgrade `workspace/src/components/teacher/QuestionPicker.tsx` with 5 cascading filters (`Môn học`, `Dạng câu hỏi`, `Chủ đề`, `Chủ đề con`, `Tìm kiếm`), `INITIAL_VISIBLE_COUNT = 30`, `BankQuestionCard` integration, live total-points & question-type breakdown pills, `<RichContent inline />` selected-list previews, and Vietnamese labels. Upgrade `workspace/src/pages/TeacherBuilder.tsx` with `subject` state, Vietnamese UI copy, total-points readiness checklist, and V2 save/download/preview flow.
+
+**Acceptance criteria:**
+- [x] `QuestionPicker` cascades `Môn học` -> `Chủ đề` -> `Chủ đề con`, filters by `Dạng câu hỏi` (`mcq`, `multi_select`, `true_false`), searches stems/options/statements/explanations, and displays live total points & per-type counts.
+- [x] `TeacherBuilder` wires `subject` into `TestMetadataForm` and `buildValidatedTestDefinition()`, displays bank/subject counts and Vietnamese readiness/save/preview states, and keeps `POST /__dev/save-test` working seamlessly.
+
+**Verification:**
+- [x] `npm run test`, `npm run check`, and `npm run lint` all pass from `workspace/`.
+
+**Dependencies:** Task 2, Task 3
+
+**Files likely touched:**
 - `workspace/src/components/teacher/QuestionPicker.tsx`
-- (and explicit `type: "mcq"` in V1 typed test fixtures: `examSession.test.ts`, `examStorage.test.ts`, `useExamStore.test.ts`, `teacherBuilder.test.ts`)
+- `workspace/src/pages/TeacherBuilder.tsx`
 
-**Estimated scope:** Medium (5 source files + 4 test fixtures)
-
----
-
-## Checkpoint: Schema, Loader & Compilation Green (After Tasks 1–3)
-- [x] `npm run test` passes across all suites
-- [x] `npm run check` and `npm run lint` pass with zero errors
+**Estimated scope:** Medium (2 files)
 
 ---
 
-## Task 4: Reorganize `exercise/english/`, add multi-subject banks & V2 sample test, and upgrade `questionBanks.test.ts`
+## Task 5: Full Verification, Production Leak Audit & Dev Browser Walkthrough
 
-**Description:** Move all 14 existing English grammar JSON files from `exercise/*.json` into `exercise/english/*.json` (without modifying their contents), create `exercise/math/ham-so-va-hinh-hoc.json` and `exercise/chemistry/hoa-hoc-co-ban.json` covering `mcq`, `multi_select`, `true_false` (4 statements), LaTeX, `mhchem`, GFM tables, inline SVG, and Mermaid, create `workspace/public/tests/sample-multi-subject.json` (`version: 2`), and update `workspace/src/utils/questionBanks.test.ts` to recursively discover `exercise/**/*.json` and check `richContent.ts` + `mermaidRenderer.ts` for bundle isolation.
+**Description:** Run `npm run test`, `npm run check`, `npm run lint`, and `npm run build` from `workspace/`. Audit `workspace/dist/assets/*.js` for zero `TeacherBuilder`/`teacherBank`/`exercise/` leakage and lazy Mermaid chunking. Run live dev-mode (`npm run dev`) browser walkthrough on `#/teacher`: verify multi-subject/type filtering, `<RichContent />` rendering (KaTeX, `mhchem`, table, SVG, Mermaid), `"Xem chi tiết"` toggle, composing & saving a temporary V2 test, opening instant preview `#/t/<token>`, and deleting the temporary test file afterward.
 
 **Acceptance criteria:**
-- [x] All 14 existing English JSON files reside under `exercise/english/*.json` with unchanged contents and validate cleanly with zero issues (including unique `options`).
-- [x] `exercise/math/ham-so-va-hinh-hoc.json`, `exercise/chemistry/hoa-hoc-co-ban.json`, and `workspace/public/tests/sample-multi-subject.json` exist and validate cleanly through `questionBanks.test.ts`.
-- [x] `workspace/public/tests/sample-past-simple.json` remains untouched and passes validation.
-- [x] `questionBanks.test.ts` validates recursive `exercise/**/*.json`, all `workspace/public/tests/*.json`, and confirms `richContent.ts` + `mermaidRenderer.ts` do not reference `import.meta.glob` or `exercise/`.
+- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` all pass with zero errors/warnings.
+- [x] Production dist audit confirms `mermaidInEntry: false` and zero `TeacherBuilder` / `teacherBank` / `save-test` / `exercise/` leaks.
+- [x] Dev browser walkthrough passes end-to-end with zero console/page errors; temporary saved test file removed after verification.
+- [x] `spec/SPEC-teacher-builder-v2.md`, `spec/capability-map.md`, `tasks/plan.md`, and `tasks/todo.md` updated to `implemented` / checked off.
 
 **Verification:**
-- [x] Full test suite passes: `npm run test` (from `workspace/`)
-- [x] Type check passes: `npm run check` (from `workspace/`)
-- [x] Lint passes: `npm run lint` (from `workspace/`)
-- [x] Build & zero-leak check passes: `npm run build` + `workspace/dist/assets/*.js` scan
+- [x] `npm run test`, `npm run check`, `npm run lint`, `npm run build` (from `workspace/`)
+- [x] Bundle isolation audit on `workspace/dist/assets/`
+- [x] Live dev browser walkthrough via browser subagent
 
-**Dependencies:** Task 3
+**Dependencies:** Task 4
 
 **Files likely touched:**
-- `exercise/english/*.json` (moved from `exercise/*.json`)
-- `exercise/math/ham-so-va-hinh-hoc.json`
-- `exercise/chemistry/hoa-hoc-co-ban.json`
-- `workspace/public/tests/sample-multi-subject.json`
-- `workspace/src/utils/questionBanks.test.ts`
+- `spec/SPEC-teacher-builder-v2.md`
+- `spec/capability-map.md`
+- `tasks/plan.md` & `tasks/todo.md`
 
-**Estimated scope:** Medium (5 logical file groups)
+**Estimated scope:** Small (verification + status sync)
 
 ---
 
-## Checkpoint: `test-package-v2` Complete
-- [x] All acceptance criteria in `spec/SPEC-test-package-v2.md` satisfied
+## Checkpoint: `teacher-builder-v2` Complete
+- [x] All acceptance criteria in `spec/SPEC-teacher-builder-v2.md` satisfied
 - [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` all pass from `workspace/`
-- [x] Zero `exercise/` or `TeacherBuilder` leakage in `workspace/dist/assets/*.js`
+- [x] Zero production bundle leakage verified in `workspace/dist/assets/`
+- [x] Live dev browser walkthrough (`#/teacher` -> save -> `#/t/<token>` preview) passed

@@ -1,62 +1,63 @@
-# Implementation Plan: `test-package-v2` (Multi-Type & Multi-Subject Question Contract)
+# Implementation Plan: `teacher-builder-v2` (Multi-Subject Filtering, Rich Preview & Vietnamese Teacher Builder)
 
-Source spec: `spec/SPEC-test-package-v2.md` (delta on `spec/SPEC-test-package.md`)
+Source spec: `spec/SPEC-teacher-builder-v2.md` (delta on `spec/SPEC-teacher-builder.md`)
 
 ## Overview
 
-Evolve the `Question` and `TestDefinition` contracts, pure validation/normalization utilities, and Vitest bank/fixture tests to support `mcq`, `multi_select`, and Vietnamese `"Đúng Sai"` (`true_false`) questions, optional `subject` and `points` metadata, `version: 1 | 2` test packages, and nested `exercise/<subject>/*.json` banks — while keeping all 14 existing English banks and `sample-past-simple.json` 100% backward-compatible and keeping the workspace compilable and green before `exam-runner-v2` and `teacher-builder-v2` land.
+Upgrade the dev-only local Teacher Test Builder (`#/teacher`, strictly gated behind `import.meta.env.DEV`) to support nested multi-subject question banks (`exercise/<subject>/*.json`), automatic subject inference, V2 `TestDefinition` emission (`version: 2`, optional `subject`, mixed `mcq`/`multi_select`/`true_false` questions), 5 cascading filters (`Môn học`, `Dạng câu hỏi`, `Chủ đề`, `Chủ đề con`, `Tìm kiếm`), live `<RichContent />` previews with expandable details, live total-points & question-type summaries, and 100% Vietnamese UI — while preserving zero production bundle leakage.
 
 ## Architecture Decisions
 
-- **Normalized discriminated union at runtime:** `parseQuestionsText()` / `parseQuestionsValue()` accept V1 raw JSON omitting `"type"` and normalize it to `type: "mcq"`, auto-assign missing `true_false` statement IDs (`"a"`, `"b"`, `"c"`, `"d"`...), and optionally inherit `defaultSubject` so downstream UI/grading code operates on a clean, strict `McqQuestion | MultiSelectQuestion | TrueFalseQuestion` union.
-- **Zero-break V1 deterministic IDs:** `buildQuestionId()` preserves the exact V1 hash key (`category|subcategory|question`) for `type === "mcq"`, and prefixes `${q.type}|` for `multi_select` and `true_false` so different question types sharing the same stem never collide.
-- **Unique options enforced on both `mcq` and `multi_select`:** Rejects duplicate entries in `options` (`new Set(options).size !== options.length`) to prevent ambiguous answer selection and catch copy-paste errors in banks.
-- **Transitional type-guard bridge:** Add minimal `q.type === "mcq"` guards in existing V1 `exam-runner` and `teacher-builder` call sites so `tsc`, Vitest, ESLint, and Vite builds stay 100% green between `test-package-v2` and the V2 UI modules.
-- **Single validation source of truth:** `workspace/dev/saveTestMiddleware.ts` already delegates directly to `parseTestDefinition()`, so V2 validation extends automatically to local dev saves without code duplication.
+- **Pure testable bank builder (`buildTeacherBankFromEntries`):** Extract entry parsing, `inferSubjectFromPath()` propagation, issue collection, and deterministic `QuestionId` deduplication into a pure helper in `teacherBank.ts` so it is directly unit-testable without mocking Vite's `import.meta.glob`.
+- **V2 test assembly with single validation truth:** Update `buildValidatedTestDefinition()` in `teacherBuilder.ts` to emit `version: 2` and optional trimmed `subject`, still validating every output through `parseTestDefinition()`. Add `summarizeSelectedQuestions()` for consistent points (`roundPoints`) and type-count calculations across `QuestionPicker` and `TeacherBuilder`.
+- **Focused, WCAG-compliant `BankQuestionCard`:** Separate individual bank question rendering into `workspace/src/components/teacher/BankQuestionCard.tsx` using a non-interactive card container with sibling `"Thêm"` / `"Đã thêm"` and `"Xem chi tiết"` / `"Thu gọn"` buttons (zero nested buttons), live `<RichContent />` rendering, and `INITIAL_VISIBLE_COUNT = 30` so browsing large banks stays responsive.
+- **Unchanged hardened dev save middleware:** `workspace/dev/saveTestMiddleware.ts` already delegates to `parseTestDefinition()`, so adding a V2 multi-type test case to `saveTestMiddleware.test.ts` proves end-to-end V2 save compatibility without weakening CSRF/path-confinement protections.
+- **Strict production isolation:** Keep all `TeacherBuilder` and `teacherBank` references behind `import.meta.env.DEV` + lazy import in `App.tsx`, and verify zero leakage in `workspace/dist/assets/*.js`.
 
 ## Dependency Graph
 
 ```text
-Task 1: types/grammar.ts + types/test.ts + utils/questionValidation.ts + questionValidation.test.ts
+Task 1: teacherBank.ts + teacherBank.test.ts (inferSubjectFromPath propagation)
     │
-    ├──► Task 2: utils/testPackage.ts + utils/testPackage.test.ts
+    ▼
+Task 2: teacherBuilder.ts + teacherBuilder.test.ts + saveTestMiddleware.test.ts
+        (version: 2, subject, summarizeSelectedQuestions, V2 save test)
     │
-    └──► Task 3: Transitional q.type === "mcq" guards in V1 call sites & V1 test fixtures
+    ├──► Task 3: TestMetadataForm.tsx + BankQuestionCard.tsx (VI + subject + RichContent preview)
+    │         │
+    │         ▼
+    └──► Task 4: QuestionPicker.tsx + TeacherBuilder.tsx (5 cascading filters + VI builder flow)
               │
               ▼
-         Task 4: Move exercise/*.json -> exercise/english/*.json
-                 + add math/chemistry banks & sample-multi-subject.json
-                 + recursive questionBanks.test.ts
+         Task 5: Full verification (test, check, lint, build + zero-leak audit + dev browser walkthrough)
 ```
 
 ## Task List
 
 See `tasks/todo.md` for full acceptance criteria, verification commands, and file scopes.
 
-### Phase 1: Core Schema, Normalization & Package Loader
-- [x] Task 1: Define multi-type `Question` / `TestDefinition` types and implement TDD validation/normalization (`grammar.ts`, `test.ts`, `questionValidation.ts`, `questionValidation.test.ts`)
-- [x] Task 2: Update `testPackage.ts` for `version: 1 | 2` and `subject`, and expand `testPackage.test.ts`
-- [x] Task 3: Add minimal transitional `q.type === "mcq"` type guards in V1 call sites & typed test fixtures so compilation stays green
+### Phase 1: Pure Bank Loader & V2 Builder Utilities (TDD)
+- [x] Task 1: Upgrade `teacherBank.ts` to propagate `inferSubjectFromPath()` and add unit tests (`teacherBank.ts`, `teacherBank.test.ts`)
+- [x] Task 2: Upgrade `teacherBuilder.ts` to emit `version: 2`, support `subject`, export `summarizeSelectedQuestions()`, and expand `teacherBuilder.test.ts` + `saveTestMiddleware.test.ts`
 
-### Checkpoint: Schema, Loader & Compilation Green
-- [x] `npm run test`, `npm run check`, and `npm run lint` pass with all V1 & V2 unit tests green
+### Checkpoint: Pure Builder Engine Green
+- [x] Focused unit tests pass: `npm run test -- teacherBank teacherBuilder saveTestMiddleware`
 
-### Phase 2: Multi-Subject Question Banks & V2 Published Fixture
-- [x] Task 4: Move existing English banks to `exercise/english/`, add Math & Chemistry sample banks + `sample-multi-subject.json`, and upgrade `questionBanks.test.ts`
+### Phase 2: Vietnamese Teacher UI & Live `<RichContent />` Preview
+- [x] Task 3: Upgrade `TestMetadataForm.tsx` (Vietnamese + optional `subject` with datalist) and create `BankQuestionCard.tsx` (live `<RichContent />` + expandable detail view)
+- [x] Task 4: Upgrade `QuestionPicker.tsx` (5 cascading filters + points/type summary) and `TeacherBuilder.tsx` (Vietnamese UI + subject state + V2 save/preview)
 
-### Checkpoint: `test-package-v2` Complete
-- [x] All acceptance criteria in `spec/SPEC-test-package-v2.md` satisfied
-- [x] `npm run test`, `npm run check`, `npm run lint`, and `npm run build` pass from `workspace/`
-- [x] Bundle isolation check confirms zero `exercise/` or `TeacherBuilder` leakage in `workspace/dist/assets/*.js`
+### Checkpoint: Full Suite, Build Isolation & Dev Walkthrough
+- [x] Task 5: Run `npm run test`, `npm run check`, `npm run lint`, `npm run build`, audit `workspace/dist/assets/*.js` for zero leaks & lazy Mermaid, and run live dev browser walkthrough (`#/teacher` -> compose -> save -> instant preview `#/t/<token>` -> cleanup)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| One of the 14 existing English JSON banks contains duplicate `options` | Medium (blocks move/validation without review) | Run `questionBanks.test.ts` immediately after enabling unique-options check; if any legacy file has a duplicate option, pause and surface it to the user before editing legacy JSON |
-| Moving `exercise/*.json` into `exercise/english/*.json` breaks `teacherBank.ts` or tests | Low | `teacherBank.ts` already uses `import.meta.glob("../../../exercise/**/*.json")`; update `questionBanks.test.ts` to walk `exercise/` recursively |
-| Changing `Question` to a discriminated union breaks V1 `exam-runner` / `teacher-builder` TypeScript build | High (breaks intermediate build) | Dedicated Task 3 adds minimal `q.type === "mcq"` type guards in the 5 V1 source files and updates typed `Question` test fixtures |
-| V1 MCQ `QuestionId` changes unexpectedly | High (breaks compatibility with existing tests/drafts) | Keep exact V1 hash formula for `type === "mcq"` and assert identical IDs in `questionValidation.test.ts` |
+| Rendering `<RichContent />` across 60+ cards at once causes sluggish typing in search filter | Medium | Reduce `INITIAL_VISIBLE_COUNT` to 30 (with `"Hiển thị tất cả"` button), memoize filtered list, and keep `<RichContent />` detail view collapsed until `"Xem chi tiết"` is clicked |
+| Nested `<button>` inside `<button>` when adding `"Xem chi tiết"` on selectable bank cards | Medium (invalid HTML / a11y bug) | Make `BankQuestionCard` an `<article>` container with explicit sibling `"Thêm"` and `"Xem chi tiết"` buttons |
+| `TeacherBuilder` or `teacherBank` accidentally imported outside `import.meta.env.DEV` | High (leaks `exercise/` into production) | Verify `App.tsx` lazy guard stays untouched and run the automated `workspace/dist/assets/*.js` leak scan after `npm run build` |
+| Temporary test file created during live dev browser save check left behind in `workspace/public/tests/` | Low | Clean up the temporary test JSON immediately after browser preview verification and verify via `git status` |
 
 ## Open Questions
 
