@@ -194,6 +194,59 @@ describe("createSaveTestMiddleware", () => {
     expect(fs.readdirSync(tempDir)).toEqual([]);
   });
 
+  it("writes a valid V2 multi-type test JSON file with subject, multi_select, and true_false", async () => {
+    const handler = createSaveTestMiddleware(tempDir);
+    const v2Test = {
+      version: 2,
+      token: "v2-mixed-abcd1234",
+      title: "Đề tổng hợp V2",
+      subject: "Tổng hợp",
+      settings: {
+        timeLimitMinutes: 15,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        showExplanations: true,
+        allowRetake: true,
+        requireStudentName: true,
+      },
+      questions: [
+        {
+          type: "multi_select",
+          subject: "Toán",
+          category: "Số học",
+          subcategory: "Số nguyên tố",
+          points: 0.5,
+          question: "Chọn số nguyên tố:",
+          options: ["2", "4", "7"],
+          correctAnswers: ["2", "7"],
+          explanation: "2 và 7 là số nguyên tố.",
+        },
+        {
+          type: "true_false",
+          subject: "Hóa học",
+          category: "Vô cơ",
+          subcategory: "pH",
+          points: 1,
+          question: "Xét các phát biểu:",
+          statements: [
+            { id: "a", text: "HCl là axit.", correct: true },
+            { id: "b", text: "NaCl là bazơ.", correct: false },
+          ],
+          explanation: "Kiến thức cơ bản.",
+        },
+      ],
+    };
+    const content = JSON.stringify(v2Test, null, 2);
+
+    const res = await invokeMiddleware(handler, {
+      body: JSON.stringify({ token: "v2-mixed-abcd1234", content }),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(fs.readFileSync(path.join(tempDir, "v2-mixed-abcd1234.json"), "utf8")).toBe(content);
+  });
+
   it("enforces the 1MB body size limit", async () => {
     const handler = createSaveTestMiddleware(tempDir);
     const oversized = Buffer.alloc(1024 * 1024 + 64, "a");

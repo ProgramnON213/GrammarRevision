@@ -1,5 +1,5 @@
 import type { ParseIssue, ParsedQuestion } from "@/types/grammar";
-import { parseQuestionsValue } from "@/utils/questionValidation";
+import { inferSubjectFromPath, parseQuestionsValue } from "@/utils/questionValidation";
 
 export type TeacherBankData = {
   questions: ParsedQuestion[];
@@ -23,8 +23,10 @@ function extractSourceLabel(modulePath: string): string {
   return parts[parts.length - 1] ?? modulePath;
 }
 
-export function loadTeacherQuestionBank(): TeacherBankData {
-  const entries = Object.entries(exerciseModules).sort(([a], [b]) => a.localeCompare(b));
+export function buildTeacherBankFromEntries(
+  rawEntries: ReadonlyArray<readonly [string, unknown]>
+): TeacherBankData {
+  const entries = [...rawEntries].sort(([a], [b]) => a.localeCompare(b));
   const seenIds = new Set<string>();
   const questions: ParsedQuestion[] = [];
   const issues: ParseIssue[] = [];
@@ -33,7 +35,8 @@ export function loadTeacherQuestionBank(): TeacherBankData {
   for (const [modulePath, payload] of entries) {
     const label = extractSourceLabel(modulePath);
     sources.push(label);
-    const parsed = parseQuestionsValue(label, payload);
+    const defaultSubject = inferSubjectFromPath(label);
+    const parsed = parseQuestionsValue(label, payload, [], { defaultSubject });
     issues.push(...parsed.issues);
 
     for (const item of parsed.parsed) {
@@ -44,4 +47,8 @@ export function loadTeacherQuestionBank(): TeacherBankData {
   }
 
   return { questions, issues, sources };
+}
+
+export function loadTeacherQuestionBank(): TeacherBankData {
+  return buildTeacherBankFromEntries(Object.entries(exerciseModules));
 }

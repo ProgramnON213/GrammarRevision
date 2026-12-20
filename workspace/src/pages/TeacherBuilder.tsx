@@ -15,7 +15,9 @@ import {
   buildValidatedTestDefinition,
   generateTestToken,
   serializeTestDefinition,
+  summarizeSelectedQuestions,
 } from "@/utils/teacherBuilder";
+import { formatPoints } from "@/utils/examSession";
 import {
   buildShareableTestUrl,
   buildTestHashPath,
@@ -53,6 +55,7 @@ export default function TeacherBuilder() {
   const bank = useMemo(() => loadTeacherQuestionBank(), []);
 
   const [title, setTitle] = useState("");
+  const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [token, setToken] = useState(() => generateTestToken());
   const [shareBaseUrl, setShareBaseUrl] = useState(loadInitialBaseUrl);
@@ -62,6 +65,31 @@ export default function TeacherBuilder() {
   const [selectedQuestions, setSelectedQuestions] = useState<ParsedQuestion[]>([]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
   const { copied: copiedLink, copy: copyShareUrl } = useCopyFeedback();
+
+  const subjectSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of bank.questions) {
+      const subj = item.question.subject?.trim();
+      if (subj) set.add(subj);
+    }
+    const sorted = Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+    if (!set.has("Tổng hợp")) sorted.push("Tổng hợp");
+    return sorted;
+  }, [bank.questions]);
+
+  const bankSubjectCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of bank.questions) {
+      const subj = item.question.subject?.trim();
+      if (subj) set.add(subj);
+    }
+    return set.size;
+  }, [bank.questions]);
+
+  const summary = useMemo(
+    () => summarizeSelectedQuestions(selectedQuestions),
+    [selectedQuestions]
+  );
 
   const trimmedToken = token.trim();
   const tokenValid = isValidTestToken(trimmedToken);
@@ -73,12 +101,13 @@ export default function TeacherBuilder() {
       buildValidatedTestDefinition({
         token,
         title,
+        subject,
         description,
         createdAt: "2026-01-01T00:00:00.000Z",
         settings,
         questions: selectedQuestions,
       }),
-    [token, title, description, settings, selectedQuestions]
+    [token, title, subject, description, settings, selectedQuestions]
   );
 
   const shareUrl = useMemo(() => {
@@ -153,6 +182,7 @@ export default function TeacherBuilder() {
     return buildValidatedTestDefinition({
       token,
       title,
+      subject,
       description,
       createdAt: new Date().toISOString(),
       settings,
@@ -186,7 +216,7 @@ export default function TeacherBuilder() {
       if (!response.ok || !data.ok) {
         setSaveStatus({
           state: "error",
-          message: data.message ?? `Save failed (HTTP ${response.status}).`,
+          message: data.message ?? `Lưu thất bại (HTTP ${response.status}).`,
         });
         return;
       }
@@ -198,7 +228,8 @@ export default function TeacherBuilder() {
     } catch {
       setSaveStatus({
         state: "error",
-        message: "Could not reach dev save endpoint. Make sure Vite dev server is running.",
+        message:
+          "Không thể kết nối điểm lưu cục bộ. Hãy đảm bảo máy chủ Vite dev đang chạy.",
       });
     }
   }
@@ -230,18 +261,19 @@ export default function TeacherBuilder() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill>Dev-only · Localhost</Pill>
+            <Pill>Chỉ chạy cục bộ (Dev)</Pill>
             <Pill>
-              {bank.sources.length} banks · {bank.questions.length} questions
+              {bank.sources.length} bộ câu hỏi · {bank.questions.length} câu
             </Pill>
+            {bankSubjectCount > 0 && <Pill>{bankSubjectCount} môn học</Pill>}
           </div>
           <h1 className="mt-3 font-[Fraunces] text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
-            Teacher Test Builder
+            Soạn Đề Thi (Giáo viên)
           </h1>
           <p className="mt-1 text-sm text-[color:var(--muted)]">
-            Compose an Azota-style test from <code className="font-mono">exercise/*.json</code>,
-            save it to <code className="font-mono">workspace/public/tests/</code>, and preview it
-            instantly.
+            Tạo đề thi đa môn, đa dạng câu hỏi từ{" "}
+            <code className="font-mono">exercise/**/*.json</code>, lưu trực tiếp vào{" "}
+            <code className="font-mono">workspace/public/tests/</code> và xem trước ngay.
           </p>
         </div>
 
@@ -249,7 +281,7 @@ export default function TeacherBuilder() {
           href="#/"
           className="text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline"
         >
-          Back to Student Gate
+          Về cổng học sinh
         </a>
       </div>
 
@@ -261,11 +293,11 @@ export default function TeacherBuilder() {
           <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
           <div>
             <p className="font-semibold">
-              {bank.issues.length} issue(s) found while reading local exercise banks
+              Phát hiện {bank.issues.length} lỗi khi đọc ngân hàng câu hỏi cục bộ
             </p>
             <p className="mt-1 opacity-90">
-              Valid questions were loaded normally. Fix malformed items in{" "}
-              <code className="font-mono">exercise/*.json</code> when convenient.
+              Các câu hỏi hợp lệ vẫn được tải bình thường. Hãy kiểm tra và sửa các mục lỗi trong{" "}
+              <code className="font-mono">exercise/**/*.json</code>.
             </p>
           </div>
         </div>
@@ -277,6 +309,12 @@ export default function TeacherBuilder() {
           setTitle(next);
           markDirty();
         }}
+        subject={subject}
+        onSubjectChange={(next) => {
+          setSubject(next);
+          markDirty();
+        }}
+        subjectSuggestions={subjectSuggestions}
         description={description}
         onDescriptionChange={(next) => {
           setDescription(next);
@@ -310,18 +348,18 @@ export default function TeacherBuilder() {
       {/* Step 3: Publish, Preview & Share */}
       <Card className="p-5 sm:p-6">
         <h2 className="font-[Fraunces] text-lg font-semibold text-[color:var(--ink)]">
-          3. Save, preview & share
+          3. Lưu, xem trước &amp; chia sẻ
         </h2>
 
         <ul className="mt-4 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
           {[
-            { ok: titleValid, label: "Title provided (1–160 chars)" },
-            { ok: tokenValid, label: "Valid unguessable token" },
+            { ok: titleValid, label: "Đã nhập tên đề thi (1–160 ký tự)" },
+            { ok: tokenValid, label: "Mã đề hợp lệ (khó đoán)" },
             {
               ok: hasQuestions && validation.ok,
               label: hasQuestions
-                ? `${selectedQuestions.length} question(s) validated`
-                : "At least 1 question selected",
+                ? `Đã chọn ${summary.totalQuestions} câu · Tổng ${formatPoints(summary.totalPoints)} điểm`
+                : "Chọn ít nhất 1 câu hỏi",
             },
           ].map((item) => (
             <li
@@ -347,11 +385,11 @@ export default function TeacherBuilder() {
 
         <div className="mt-5 rounded-xl bg-black/[0.03] p-3.5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
           <p className="text-[11px] font-medium uppercase tracking-wider text-[color:var(--muted)]">
-            Student test link
+            Liên kết gửi học sinh
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 break-all font-mono text-xs text-[color:var(--ink)]">
-              {shareUrl || "Enter a valid token to generate a link"}
+              {shareUrl || "Nhập mã đề hợp lệ để tạo liên kết"}
             </code>
             <Button
               type="button"
@@ -360,8 +398,12 @@ export default function TeacherBuilder() {
               disabled={!shareUrl}
               className="shrink-0 px-3 py-1.5 text-xs disabled:opacity-50"
             >
-              {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              <span>{copiedLink ? "Copied!" : "Copy link"}</span>
+              {copiedLink ? (
+                <Check size={14} aria-hidden="true" />
+              ) : (
+                <Copy size={14} aria-hidden="true" />
+              )}
+              <span>{copiedLink ? "Đã sao chép!" : "Sao chép liên kết"}</span>
             </Button>
           </div>
         </div>
@@ -375,7 +417,7 @@ export default function TeacherBuilder() {
           >
             <Save size={16} aria-hidden="true" />
             <span>
-              {saveStatus.state === "saving" ? "Saving..." : "Save to public/tests/"}
+              {saveStatus.state === "saving" ? "Đang lưu..." : "Lưu vào public/tests/"}
             </span>
           </Button>
 
@@ -389,7 +431,7 @@ export default function TeacherBuilder() {
               )}
             >
               <ExternalLink size={16} aria-hidden="true" />
-              <span>Open Preview (#/t/{saveStatus.token})</span>
+              <span>Mở xem trước (#/t/{saveStatus.token})</span>
             </a>
           )}
 
@@ -401,7 +443,7 @@ export default function TeacherBuilder() {
             className="disabled:opacity-50"
           >
             <Download size={16} aria-hidden="true" />
-            <span>Download {tokenValid ? `${trimmedToken}.json` : "JSON"}</span>
+            <span>Tải xuống {tokenValid ? `${trimmedToken}.json` : "JSON"}</span>
           </Button>
         </div>
 
@@ -412,8 +454,8 @@ export default function TeacherBuilder() {
           >
             <CheckCircle2 size={15} aria-hidden="true" />
             <span>
-              Saved to <code className="font-mono">{saveStatus.filePath}</code>. Commit and push
-              when ready to publish on GitHub Pages.
+              Đã lưu vào <code className="font-mono">{saveStatus.filePath}</code>. Commit và push
+              khi sẵn sàng xuất bản lên GitHub Pages.
             </span>
           </p>
         )}

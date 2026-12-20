@@ -1,20 +1,14 @@
 import { useMemo, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Plus,
-  Search,
-  Shuffle,
-  Trash2,
-  X,
-} from "lucide-react";
-import type { ParsedQuestion, QuestionId } from "@/types/grammar";
-import { pickRandomQuestions } from "@/utils/teacherBuilder";
+import { ArrowDown, ArrowUp, Plus, Search, Shuffle, Trash2, X } from "lucide-react";
+import type { ParsedQuestion, QuestionId, QuestionType } from "@/types/grammar";
+import { getQuestionPoints } from "@/utils/questionValidation";
+import { formatPoints } from "@/utils/examSession";
+import { pickRandomQuestions, summarizeSelectedQuestions } from "@/utils/teacherBuilder";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
-import { cn } from "@/lib/utils";
+import { RichContent } from "@/components/rich/RichContent";
+import BankQuestionCard from "@/components/teacher/BankQuestionCard";
 
 type QuestionPickerProps = {
   bankQuestions: readonly ParsedQuestion[];
@@ -26,12 +20,48 @@ type QuestionPickerProps = {
   onClearSelected: () => void;
 };
 
-const INITIAL_VISIBLE_COUNT = 60;
+type TypeFilter = "ALL" | QuestionType;
 
-function getAnswerSummary(q: ParsedQuestion["question"]): string {
-  if (q.type === "mcq") return q.correctAnswer;
-  if (q.type === "multi_select") return q.correctAnswers.join(", ");
-  return q.statements.map((s) => `${s.id.toUpperCase()}:${s.correct ? "Đ" : "S"}`).join(" ");
+const INITIAL_VISIBLE_COUNT = 30;
+const UNASSIGNED_SUBJECT = "__UNASSIGNED__";
+
+const SELECT_CLASS =
+  "mt-1.5 w-full rounded-xl bg-white/80 px-3 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-[#191816]";
+
+function getQuestionTypeShort(type: QuestionType): string {
+  switch (type) {
+    case "mcq":
+      return "Trắc nghiệm";
+    case "multi_select":
+      return "Chọn nhiều";
+    case "true_false":
+      return "Đúng / Sai";
+  }
+}
+
+function getSearchableText(q: ParsedQuestion["question"]): string {
+  const parts = [q.subject ?? "", q.category, q.subcategory, q.question, q.explanation];
+  if (q.type === "true_false") {
+    for (const stmt of q.statements) {
+      parts.push(stmt.text, stmt.explanation ?? "");
+    }
+  } else {
+    parts.push(...q.options);
+  }
+  return parts.join(" ").toLowerCase();
+}
+
+function getCompactStemPreview(raw: string): string {
+  const withoutFences = raw
+    .replace(/```mermaid[\s\S]*?```/gi, "[Sơ đồ Mermaid]")
+    .replace(/```svg[\s\S]*?```/gi, "[Hình vẽ SVG]")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, "[Hình vẽ SVG]");
+  const firstNonEmpty =
+    withoutFences
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !line.startsWith("|")) ?? raw;
+  return firstNonEmpty.length > 140 ? `${firstNonEmpty.slice(0, 140)}…` : firstNonEmpty;
 }
 
 export default function QuestionPicker({
@@ -43,6 +73,8 @@ export default function QuestionPicker({
   onMoveQuestion,
   onClearSelected,
 }: QuestionPickerProps) {
+  const [subjectFilter, setSubjectFilter] = useState<string>("ALL");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const [category, setCategory] = useState<string>("ALL");
   const [subcategory, setSubcategory] = useState<string>("ALL");
   const [search, setSearch] = useState<string>("");
@@ -54,35 +86,64 @@ export default function QuestionPicker({
     [selectedQuestions]
   );
 
+  const summary = useMemo(
+    () => summarizeSelectedQuestions(selectedQuestions),
+    [selectedQuestions]
+  );
+
+  const { subjects, hasUnassignedSubject } = useMemo(() => {
+    const set = new Set<string>();
+    let unassigned = false;
+    for (const item of bankQuestions) {
+      const subj = item.question.subject?.trim();
+      if (subj) set.add(subj);
+      else unassigned = true;
+    }
+    return {
+      subjects: Array.from(set).sort((a, b) => a.localeCompare(b, "vi")),
+      hasUnassignedSubject: unassigned,
+    };
+  }, [bankQuestions]);
+
+  const matchesSubject = useMemo(() => {
+    return (item: ParsedQuestion) => {
+      if (subjectFilter === "ALL") return true;
+      const subj = item.question.subject?.trim() ?? "";
+      if (subjectFilter === UNASSIGNED_SUBJECT) return subj.length === 0;
+      return subj === subjectFilter;
+    };
+  }, [subjectFilter]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
-    for (const item of bankQuestions) set.add(item.question.category);
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [bankQuestions]);
+    for (const item of bankQuestions) {
+      if (!matchesSubject(item)) continue;
+      set.add(item.question.category);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+  }, [bankQuestions, matchesSubject]);
 
   const subcategories = useMemo(() => {
     const set = new Set<string>();
     for (const item of bankQuestions) {
+      if (!matchesSubject(item)) continue;
       if (category !== "ALL" && item.question.category !== category) continue;
       set.add(item.question.subcategory);
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [bankQuestions, category]);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "vi"));
+  }, [bankQuestions, matchesSubject, category]);
 
   const filteredQuestions = useMemo(() => {
     const query = search.trim().toLowerCase();
     return bankQuestions.filter((item) => {
+      if (!matchesSubject(item)) return false;
+      if (typeFilter !== "ALL" && item.question.type !== typeFilter) return false;
       if (category !== "ALL" && item.question.category !== category) return false;
       if (subcategory !== "ALL" && item.question.subcategory !== subcategory) return false;
       if (!query) return true;
-      return (
-        item.question.question.toLowerCase().includes(query) ||
-        getAnswerSummary(item.question).toLowerCase().includes(query) ||
-        item.question.category.toLowerCase().includes(query) ||
-        item.question.subcategory.toLowerCase().includes(query)
-      );
+      return getSearchableText(item.question).includes(query);
     });
-  }, [bankQuestions, category, subcategory, search]);
+  }, [bankQuestions, matchesSubject, typeFilter, category, subcategory, search]);
 
   const unselectedFilteredCount = useMemo(
     () => filteredQuestions.filter((item) => !selectedIdSet.has(item.id)).length,
@@ -92,6 +153,13 @@ export default function QuestionPicker({
   const visibleQuestions = showAllMatches
     ? filteredQuestions
     : filteredQuestions.slice(0, INITIAL_VISIBLE_COUNT);
+
+  function handleSubjectChange(nextSubject: string) {
+    setSubjectFilter(nextSubject);
+    setCategory("ALL");
+    setSubcategory("ALL");
+    setShowAllMatches(false);
+  }
 
   function handleCategoryChange(nextCategory: string) {
     setCategory(nextCategory);
@@ -120,34 +188,109 @@ export default function QuestionPicker({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="font-[Fraunces] text-lg font-semibold text-[color:var(--ink)]">
-            2. Select questions
+            2. Chọn câu hỏi
           </h2>
           <p className="mt-1 text-xs text-[color:var(--muted)]">
-            Filter the local <code className="font-mono">exercise/*.json</code> bank, hand-pick
-            items, or add a random sample.
+            Lọc ngân hàng <code className="font-mono">exercise/**/*.json</code> theo môn học, dạng
+            câu hỏi, chủ đề hoặc từ khóa; xem trước trực tiếp LaTeX, bảng, SVG và sơ đồ Mermaid.
           </p>
         </div>
-        <Pill>
-          <span>{selectedQuestions.length} selected</span>
-        </Pill>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill className="font-medium text-[color:var(--ink)]">
+            <span>{summary.totalQuestions} câu đã chọn</span>
+          </Pill>
+          <Pill>
+            <span>Tổng {formatPoints(summary.totalPoints)} điểm</span>
+          </Pill>
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {summary.totalQuestions > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[color:var(--muted)]">
+          <span>Cơ cấu đề:</span>
+          {summary.byType.mcq > 0 && (
+            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
+              Trắc nghiệm: <strong className="text-[color:var(--ink)]">{summary.byType.mcq}</strong>
+            </span>
+          )}
+          {summary.byType.multi_select > 0 && (
+            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
+              Chọn nhiều:{" "}
+              <strong className="text-[color:var(--ink)]">{summary.byType.multi_select}</strong>
+            </span>
+          )}
+          {summary.byType.true_false > 0 && (
+            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
+              Đúng / Sai:{" "}
+              <strong className="text-[color:var(--ink)]">{summary.byType.true_false}</strong>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 5 Cascading Filters */}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div>
+          <label
+            htmlFor="teacher-filter-subject"
+            className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
+          >
+            Môn học
+          </label>
+          <select
+            id="teacher-filter-subject"
+            value={subjectFilter}
+            onChange={(event) => handleSubjectChange(event.target.value)}
+            className={SELECT_CLASS}
+          >
+            <option value="ALL">Tất cả môn học ({bankQuestions.length})</option>
+            {subjects.map((subj) => (
+              <option key={subj} value={subj}>
+                {subj}
+              </option>
+            ))}
+            {hasUnassignedSubject && <option value={UNASSIGNED_SUBJECT}>Chưa phân môn</option>}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="teacher-filter-type"
+            className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
+          >
+            Dạng câu hỏi
+          </label>
+          <select
+            id="teacher-filter-type"
+            value={typeFilter}
+            onChange={(event) => {
+              setTypeFilter(event.target.value as TypeFilter);
+              setShowAllMatches(false);
+            }}
+            className={SELECT_CLASS}
+          >
+            <option value="ALL">Tất cả dạng</option>
+            <option value="mcq">Trắc nghiệm (1 đáp án)</option>
+            <option value="multi_select">Chọn nhiều đáp án</option>
+            <option value="true_false">Đúng / Sai</option>
+          </select>
+        </div>
+
         <div>
           <label
             htmlFor="teacher-filter-category"
             className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
           >
-            Category
+            Chủ đề
           </label>
           <select
             id="teacher-filter-category"
             value={category}
             onChange={(event) => handleCategoryChange(event.target.value)}
-            className="mt-1.5 w-full rounded-xl bg-white/80 px-3 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-[#191816]"
+            className={SELECT_CLASS}
           >
-            <option value="ALL">All categories ({bankQuestions.length})</option>
+            <option value="ALL">Tất cả chủ đề</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -161,7 +304,7 @@ export default function QuestionPicker({
             htmlFor="teacher-filter-subcategory"
             className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
           >
-            Subcategory
+            Chủ đề con
           </label>
           <select
             id="teacher-filter-subcategory"
@@ -170,9 +313,9 @@ export default function QuestionPicker({
               setSubcategory(event.target.value);
               setShowAllMatches(false);
             }}
-            className="mt-1.5 w-full rounded-xl bg-white/80 px-3 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-[#191816]"
+            className={SELECT_CLASS}
           >
-            <option value="ALL">All subcategories</option>
+            <option value="ALL">Tất cả chủ đề con</option>
             {subcategories.map((sub) => (
               <option key={sub} value={sub}>
                 {sub}
@@ -181,12 +324,12 @@ export default function QuestionPicker({
           </select>
         </div>
 
-        <div>
+        <div className="sm:col-span-2 lg:col-span-1">
           <label
             htmlFor="teacher-filter-search"
             className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
           >
-            Search text
+            Tìm kiếm
           </label>
           <div className="relative mt-1.5">
             <Search
@@ -202,7 +345,7 @@ export default function QuestionPicker({
                 setSearch(event.target.value);
                 setShowAllMatches(false);
               }}
-              placeholder="Search question or answer..."
+              placeholder="Nội dung, đáp án..."
               className="w-full rounded-xl bg-white/80 py-2 pl-9 pr-3 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] placeholder:text-[color:var(--muted)]/70 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/5"
             />
           </div>
@@ -213,7 +356,7 @@ export default function QuestionPicker({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/[0.03] px-3.5 py-2.5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="teacher-random-count" className="text-xs text-[color:var(--muted)]">
-            Random sample:
+            Chọn ngẫu nhiên:
           </label>
           <input
             id="teacher-random-count"
@@ -232,7 +375,7 @@ export default function QuestionPicker({
             className="px-3 py-1.5 text-xs disabled:opacity-50"
           >
             <Shuffle size={14} aria-hidden="true" />
-            <span>Add random</span>
+            <span>Thêm ngẫu nhiên</span>
           </Button>
           <Button
             type="button"
@@ -242,7 +385,7 @@ export default function QuestionPicker({
             className="px-3 py-1.5 text-xs disabled:opacity-50"
           >
             <Plus size={14} aria-hidden="true" />
-            <span>Add all filtered ({unselectedFilteredCount})</span>
+            <span>Thêm tất cả đang lọc ({unselectedFilteredCount})</span>
           </Button>
         </div>
 
@@ -254,18 +397,18 @@ export default function QuestionPicker({
           className="px-2.5 py-1.5 text-xs text-[color:var(--accent-2)] disabled:opacity-40"
         >
           <Trash2 size={14} aria-hidden="true" />
-          <span>Clear selected</span>
+          <span>Xóa toàn bộ đã chọn</span>
         </Button>
       </div>
 
       {/* Two-pane Bank & Selected */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <div className="mb-2 flex items-center justify-between text-xs text-[color:var(--muted)]">
-            <span>Matching bank questions: {filteredQuestions.length}</span>
+            <span>Câu hỏi phù hợp: {filteredQuestions.length}</span>
             {filteredQuestions.length > visibleQuestions.length && (
               <span>
-                Showing {visibleQuestions.length} of {filteredQuestions.length}
+                Đang hiển thị {visibleQuestions.length} / {filteredQuestions.length}
               </span>
             )}
           </div>
@@ -275,69 +418,18 @@ export default function QuestionPicker({
               role="status"
               className="rounded-xl border border-dashed border-[color:var(--border)] p-6 text-center text-sm text-[color:var(--muted)]"
             >
-              No questions match your current filters.
+              Không tìm thấy câu hỏi nào phù hợp với bộ lọc hiện tại.
             </div>
           ) : (
-            <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
-              {visibleQuestions.map((item) => {
-                const isSelected = selectedIdSet.has(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onToggleQuestion(item)}
-                    aria-pressed={isSelected}
-                    className={cn(
-                      "w-full rounded-xl p-3 text-left transition ring-1",
-                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]",
-                      isSelected
-                        ? "bg-[color:var(--accent)]/10 ring-[color:var(--accent)]"
-                        : "bg-white/60 ring-[color:var(--border)] hover:bg-white/90 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--muted)]">
-                          <span className="rounded bg-black/5 px-1.5 py-0.5 font-medium dark:bg-white/10">
-                            {item.question.category}
-                          </span>
-                          <span>{item.question.subcategory}</span>
-                        </div>
-                        <p className="mt-1.5 text-sm text-[color:var(--ink)]">
-                          {item.question.question}
-                        </p>
-                        <p className="mt-1 text-xs text-[color:var(--muted)]">
-                          Answer:{" "}
-                          <span className="font-medium text-[color:var(--ink)]">
-                            {getAnswerSummary(item.question)}
-                          </span>
-                        </p>
-                      </div>
-
-                      <span
-                        className={cn(
-                          "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-                          isSelected
-                            ? "bg-[color:var(--accent)] text-white dark:text-[color:var(--paper)]"
-                            : "bg-black/5 text-[color:var(--ink)] dark:bg-white/10"
-                        )}
-                      >
-                        {isSelected ? (
-                          <>
-                            <Check size={12} aria-hidden="true" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus size={12} aria-hidden="true" />
-                            <span>Add</span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="max-h-[520px] space-y-2.5 overflow-y-auto pr-1">
+              {visibleQuestions.map((item) => (
+                <BankQuestionCard
+                  key={item.id}
+                  item={item}
+                  isSelected={selectedIdSet.has(item.id)}
+                  onToggle={onToggleQuestion}
+                />
+              ))}
 
               {!showAllMatches && filteredQuestions.length > INITIAL_VISIBLE_COUNT && (
                 <Button
@@ -346,7 +438,7 @@ export default function QuestionPicker({
                   onClick={() => setShowAllMatches(true)}
                   className="w-full py-2 text-xs"
                 >
-                  Show all {filteredQuestions.length} matching questions
+                  Hiển thị tất cả {filteredQuestions.length} câu phù hợp
                 </Button>
               )}
             </div>
@@ -354,10 +446,10 @@ export default function QuestionPicker({
         </div>
 
         {/* Selected ordered list */}
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <div className="mb-2 flex items-center justify-between text-xs text-[color:var(--muted)]">
-            <span>Selected order ({selectedQuestions.length})</span>
-            <span>Used when shuffle is off</span>
+            <span>Thứ tự câu đã chọn ({selectedQuestions.length})</span>
+            <span>Tổng {formatPoints(summary.totalPoints)} điểm</span>
           </div>
 
           {selectedQuestions.length === 0 ? (
@@ -365,11 +457,11 @@ export default function QuestionPicker({
               role="status"
               className="rounded-xl border border-dashed border-[color:var(--border)] p-6 text-center text-sm text-[color:var(--muted)]"
             >
-              No questions selected yet. Click questions on the left or use{" "}
-              <strong className="font-medium text-[color:var(--ink)]">Add random</strong>.
+              Chưa chọn câu hỏi nào. Nhấn <strong className="font-medium text-[color:var(--ink)]">Thêm</strong> ở danh sách bên trái hoặc dùng{" "}
+              <strong className="font-medium text-[color:var(--ink)]">Thêm ngẫu nhiên</strong>.
             </div>
           ) : (
-            <ol className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+            <ol className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
               {selectedQuestions.map((item, idx) => (
                 <li
                   key={item.id}
@@ -379,11 +471,23 @@ export default function QuestionPicker({
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-xs font-medium text-[color:var(--ink)]">
-                      {item.question.question}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[color:var(--muted)]">
-                      {item.question.subcategory} · Ans: {getAnswerSummary(item.question)}
+                    <div className="line-clamp-2 text-xs font-medium text-[color:var(--ink)]">
+                      <RichContent
+                        content={getCompactStemPreview(item.question.question)}
+                        inline
+                        className="text-current"
+                      />
+                    </div>
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--muted)]">
+                      <span>{getQuestionTypeShort(item.question.type)}</span>
+                      <span>·</span>
+                      <span>{formatPoints(getQuestionPoints(item.question))} điểm</span>
+                      {item.question.subject && (
+                        <>
+                          <span>·</span>
+                          <span>{item.question.subject}</span>
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
@@ -391,7 +495,7 @@ export default function QuestionPicker({
                       type="button"
                       onClick={() => onMoveQuestion(idx, -1)}
                       disabled={idx === 0}
-                      aria-label={`Move question ${idx + 1} up`}
+                      aria-label={`Đưa câu ${idx + 1} lên`}
                       className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--ink)] disabled:opacity-30 dark:hover:bg-white/10"
                     >
                       <ArrowUp size={14} aria-hidden="true" />
@@ -400,7 +504,7 @@ export default function QuestionPicker({
                       type="button"
                       onClick={() => onMoveQuestion(idx, 1)}
                       disabled={idx === selectedQuestions.length - 1}
-                      aria-label={`Move question ${idx + 1} down`}
+                      aria-label={`Đưa câu ${idx + 1} xuống`}
                       className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--ink)] disabled:opacity-30 dark:hover:bg-white/10"
                     >
                       <ArrowDown size={14} aria-hidden="true" />
@@ -408,7 +512,7 @@ export default function QuestionPicker({
                     <button
                       type="button"
                       onClick={() => onRemoveQuestion(item.id)}
-                      aria-label={`Remove question ${idx + 1}`}
+                      aria-label={`Xóa câu ${idx + 1}`}
                       className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--accent-2)] dark:hover:bg-white/10"
                     >
                       <X size={14} aria-hidden="true" />

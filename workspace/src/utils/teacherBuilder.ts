@@ -1,6 +1,7 @@
-import type { ParseIssue, ParsedQuestion, QuestionId } from "@/types/grammar";
+import type { ParseIssue, ParsedQuestion, QuestionId, QuestionType } from "@/types/grammar";
 import type { LoadedTest, TestDefinition, TestSettings, TestToken } from "@/types/test";
-import { shuffleWithRng } from "@/utils/examSession";
+import { roundPoints, shuffleWithRng } from "@/utils/examSession";
+import { getQuestionPoints } from "@/utils/questionValidation";
 import { parseTestDefinition } from "@/utils/testPackage";
 
 const TOKEN_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -11,6 +12,7 @@ const RANDOM_ONLY_TOKEN_LENGTH = 12;
 export type TeacherDraftInput = {
   token: string;
   title: string;
+  subject?: string;
   description?: string;
   createdAt?: string;
   settings: TestSettings;
@@ -21,9 +23,19 @@ export type BuildTestDefinitionResult =
   | { ok: true; definition: TestDefinition; loaded: LoadedTest }
   | { ok: false; message: string; issues?: ParseIssue[] };
 
+export type SelectedQuestionsSummary = {
+  totalQuestions: number;
+  totalPoints: number;
+  byType: Record<QuestionType, number>;
+  subjects: string[];
+};
+
 function defaultRandomBytes(length: number): Uint8Array {
   const bytes = new Uint8Array(length);
-  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.getRandomValues === "function") {
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.getRandomValues === "function"
+  ) {
     globalThis.crypto.getRandomValues(bytes);
     return bytes;
   }
@@ -89,17 +101,45 @@ export function pickRandomQuestions(
   return shuffleWithRng(candidates, rng).slice(0, targetCount);
 }
 
+export function summarizeSelectedQuestions(
+  questions: readonly ParsedQuestion[]
+): SelectedQuestionsSummary {
+  const byType: Record<QuestionType, number> = {
+    mcq: 0,
+    multi_select: 0,
+    true_false: 0,
+  };
+  const subjectSet = new Set<string>();
+  let pointSum = 0;
+
+  for (const item of questions) {
+    byType[item.question.type] += 1;
+    pointSum += getQuestionPoints(item.question);
+    const subj = item.question.subject?.trim();
+    if (subj) subjectSet.add(subj);
+  }
+
+  return {
+    totalQuestions: questions.length,
+    totalPoints: roundPoints(pointSum),
+    byType,
+    subjects: Array.from(subjectSet).sort((a, b) => a.localeCompare(b, "vi")),
+  };
+}
+
 export function buildValidatedTestDefinition(
   input: TeacherDraftInput
 ): BuildTestDefinitionResult {
   const token = input.token.trim();
   const title = input.title.trim();
+  const subject = input.subject?.trim() ?? "";
   const description = input.description?.trim() ?? "";
 
   const definition: TestDefinition = {
-    version: 1,
+    version: 2,
     token,
     title,
+    ...(subject ? { subject } : {}),
     ...(description ? { description } : {}),
     createdAt: input.createdAt ?? new Date().toISOString(),
     settings: { ...input.settings },

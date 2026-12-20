@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { McqQuestion, ParsedQuestion } from "@/types/grammar";
+import type {
+  McqQuestion,
+  MultiSelectQuestion,
+  ParsedQuestion,
+  TrueFalseQuestion,
+} from "@/types/grammar";
 import { buildQuestionId } from "@/utils/questionValidation";
 import {
   DEFAULT_TEST_SETTINGS,
@@ -11,12 +16,14 @@ import {
   generateTestToken,
   pickRandomQuestions,
   serializeTestDefinition,
+  summarizeSelectedQuestions,
   type TeacherDraftInput,
 } from "@/utils/teacherBuilder";
 
 function makeParsedQuestion(index: number, overrides?: Partial<McqQuestion>): ParsedQuestion {
   const question: McqQuestion = {
     type: "mcq",
+    subject: "Tiếng Anh",
     category: "Tenses",
     subcategory: "Past Simple",
     question: `Sample grammar prompt #${index} _____ yesterday.`,
@@ -29,6 +36,40 @@ function makeParsedQuestion(index: number, overrides?: Partial<McqQuestion>): Pa
     id: buildQuestionId(question),
     question,
   };
+}
+
+function makeMultiSelectQuestion(): ParsedQuestion {
+  const question: MultiSelectQuestion = {
+    type: "multi_select",
+    subject: "Toán",
+    category: "Số học",
+    subcategory: "Số nguyên tố",
+    points: 0.5,
+    question: "Chọn các số nguyên tố:",
+    options: ["2", "4", "7"],
+    correctAnswers: ["2", "7"],
+    explanation: "2 và 7 là số nguyên tố.",
+  };
+  return { id: buildQuestionId(question), question };
+}
+
+function makeTrueFalseQuestion(): ParsedQuestion {
+  const question: TrueFalseQuestion = {
+    type: "true_false",
+    subject: "Hóa học",
+    category: "Vô cơ",
+    subcategory: "pH",
+    points: 1,
+    question: "Xét các mệnh đề:",
+    statements: [
+      { id: "a", text: "HCl là axit mạnh.", correct: true },
+      { id: "b", text: "NaCl là bazơ.", correct: false },
+      { id: "c", text: "NaOH là bazơ mạnh.", correct: true },
+      { id: "d", text: "Nước có pH = 1.", correct: false },
+    ],
+    explanation: "Kiến thức axit-bazơ.",
+  };
+  return { id: buildQuestionId(question), question };
 }
 
 function fixedBytes(seed: number): (length: number) => Uint8Array {
@@ -114,14 +155,50 @@ describe("pickRandomQuestions", () => {
   });
 });
 
+describe("summarizeSelectedQuestions", () => {
+  it("computes totalQuestions, rounded totalPoints, per-type counts, and sorted unique subjects", () => {
+    const summary = summarizeSelectedQuestions([
+      makeParsedQuestion(1, { points: 0.25 }),
+      makeMultiSelectQuestion(),
+      makeTrueFalseQuestion(),
+      makeParsedQuestion(2, { points: 0.25 }),
+    ]);
+
+    expect(summary).toEqual({
+      totalQuestions: 4,
+      totalPoints: 2,
+      byType: {
+        mcq: 2,
+        multi_select: 1,
+        true_false: 1,
+      },
+      subjects: ["Hóa học", "Tiếng Anh", "Toán"],
+    });
+  });
+
+  it("handles empty selections cleanly", () => {
+    expect(summarizeSelectedQuestions([])).toEqual({
+      totalQuestions: 0,
+      totalPoints: 0,
+      byType: { mcq: 0, multi_select: 0, true_false: 0 },
+      subjects: [],
+    });
+  });
+});
+
 describe("buildValidatedTestDefinition & serializeTestDefinition", () => {
-  it("assembles a valid TestDefinition and round-trips through JSON + parseTestDefinition", () => {
-    const questions = [makeParsedQuestion(1), makeParsedQuestion(2)];
+  it("assembles a valid V2 mixed-type TestDefinition with subject and round-trips through JSON", () => {
+    const questions = [
+      makeParsedQuestion(1, { points: 0.25 }),
+      makeMultiSelectQuestion(),
+      makeTrueFalseQuestion(),
+    ];
     const draft: TeacherDraftInput = {
-      token: "  past-simple-a1b2c3d4  ",
-      title: "  Unit 2: Past Simple Quiz  ",
-      description: "  15-minute diagnostic check.  ",
-      createdAt: "2026-12-18T12:00:00.000Z",
+      token: "  de-tong-hop-a1b2c3d4  ",
+      title: "  Đề kiểm tra tổng hợp V2  ",
+      subject: "  Tổng hợp  ",
+      description: "  Kiểm tra 15 phút.  ",
+      createdAt: "2026-12-20T12:00:00.000Z",
       settings: {
         ...DEFAULT_TEST_SETTINGS,
         timeLimitMinutes: 15,
@@ -135,11 +212,12 @@ describe("buildValidatedTestDefinition & serializeTestDefinition", () => {
     expect(result.ok).toBe(true);
     if (!("definition" in result)) return;
 
-    expect(result.definition.version).toBe(1);
-    expect(result.definition.token).toBe("past-simple-a1b2c3d4");
-    expect(result.definition.title).toBe("Unit 2: Past Simple Quiz");
-    expect(result.definition.description).toBe("15-minute diagnostic check.");
-    expect(result.definition.questions).toHaveLength(2);
+    expect(result.definition.version).toBe(2);
+    expect(result.definition.token).toBe("de-tong-hop-a1b2c3d4");
+    expect(result.definition.title).toBe("Đề kiểm tra tổng hợp V2");
+    expect(result.definition.subject).toBe("Tổng hợp");
+    expect(result.definition.description).toBe("Kiểm tra 15 phút.");
+    expect(result.definition.questions).toHaveLength(3);
 
     const json = serializeTestDefinition(result.definition);
     expect(json.endsWith("\n")).toBe(true);
@@ -151,18 +229,21 @@ describe("buildValidatedTestDefinition & serializeTestDefinition", () => {
     );
     expect(reparsed.ok).toBe(true);
     if ("test" in reparsed) {
-      expect(reparsed.test.title).toBe("Unit 2: Past Simple Quiz");
+      expect(reparsed.test.version).toBe(2);
+      expect(reparsed.test.subject).toBe("Tổng hợp");
+      expect(reparsed.test.title).toBe("Đề kiểm tra tổng hợp V2");
       expect(reparsed.test.settings.timeLimitMinutes).toBe(15);
-      expect(reparsed.test.questions).toHaveLength(2);
+      expect(reparsed.test.questions).toHaveLength(3);
     }
   });
 
-  it("omits empty description from the serialized TestDefinition", () => {
+  it("omits empty description and empty subject from the serialized TestDefinition", () => {
     const draft: TeacherDraftInput = {
       token: "unit-1-abcd1234",
       title: "Unit 1 Check",
+      subject: "   ",
       description: "   ",
-      createdAt: "2026-12-18T12:00:00.000Z",
+      createdAt: "2026-12-20T12:00:00.000Z",
       settings: { ...DEFAULT_TEST_SETTINGS },
       questions: [makeParsedQuestion(1)],
     };
@@ -170,6 +251,8 @@ describe("buildValidatedTestDefinition & serializeTestDefinition", () => {
     const result = buildValidatedTestDefinition(draft);
     expect(result.ok).toBe(true);
     if ("definition" in result) {
+      expect(result.definition.version).toBe(2);
+      expect(result.definition.subject).toBeUndefined();
       expect(result.definition.description).toBeUndefined();
     }
   });
