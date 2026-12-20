@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSaveTestMiddleware } from "./saveTestMiddleware";
 
 type MockResponse = {
@@ -47,7 +47,7 @@ function invokeMiddleware(
   }
 ): Promise<MockResponse> {
   return new Promise((resolve) => {
-    const req = new EventEmitter() as IncomingMessage & { destroy: () => void };
+    const req = new EventEmitter() as IncomingMessage;
     req.method = options.method ?? "POST";
     req.headers = {
       host: "localhost:5173",
@@ -58,33 +58,35 @@ function invokeMiddleware(
     };
     req.destroy = () => {
       req.emit("close");
+      return req;
     };
 
     const headers: Record<string, string> = {};
-    const res = {
+    const mockRes = {
       statusCode: 200,
       writableEnded: false,
       setHeader(name: string, value: string) {
         headers[name.toLowerCase()] = value;
       },
       end(chunk?: string) {
-        this.writableEnded = true;
+        mockRes.writableEnded = true;
         resolve({
-          statusCode: this.statusCode,
+          statusCode: mockRes.statusCode,
           headers,
           body: chunk ? (JSON.parse(chunk) as Record<string, unknown>) : {},
         });
       },
-    } as unknown as ServerResponse;
+    };
+    const res = mockRes as unknown as ServerResponse;
 
     handler(req, res);
 
-    if (!res.writableEnded) {
+    if (!mockRes.writableEnded) {
       if (options.body !== undefined) {
         const buf = typeof options.body === "string" ? Buffer.from(options.body, "utf8") : options.body;
         req.emit("data", buf);
       }
-      if (!res.writableEnded) {
+      if (!mockRes.writableEnded) {
         req.emit("end");
       }
     }
@@ -253,5 +255,32 @@ describe("createSaveTestMiddleware", () => {
 
     const res = await invokeMiddleware(handler, { body: oversized });
     expect(res.statusCode).toBe(413);
+  });
+
+  it("rejects writing when the target path is a symbolic link", async () => {
+    const handler = createSaveTestMiddleware(tempDir);
+    const token = "symlink-guard-1234";
+    const targetPath = path.join(tempDir, `${token}.json`);
+    fs.writeFileSync(targetPath, "original-sentinel", "utf8");
+
+    const lstatSpy = vi.spyOn(fs, "lstatSync").mockReturnValue({
+      isSymbolicLink: () => true,
+      isFile: () => false,
+    } as fs.Stats);
+
+    try {
+      const res = await invokeMiddleware(handler, {
+        body: JSON.stringify({
+          token,
+          content: JSON.stringify(createValidTest(token)),
+        }),
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.ok).toBe(false);
+      expect(fs.readFileSync(targetPath, "utf8")).toBe("original-sentinel");
+    } finally {
+      lstatSpy.mockRestore();
+    }
   });
 });

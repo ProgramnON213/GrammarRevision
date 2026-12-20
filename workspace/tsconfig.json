@@ -30,6 +30,8 @@
     }
   },
   "include": [
-    "src"
+    "src",
+    "dev",
+    "vite.config.ts"
   ]
 }
