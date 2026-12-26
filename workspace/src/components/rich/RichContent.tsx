@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
 import { parseRichContent } from "@/utils/richContent";
 import { MermaidDiagram } from "./MermaidDiagram";
