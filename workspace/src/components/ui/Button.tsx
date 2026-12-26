@@ -1,27 +1,39 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonSize = "sm" | "md";
+
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+};
 
 export default function Button({
   className,
   variant = "primary",
+  size = "md",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonProps) {
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]",
+        "disabled:pointer-events-none disabled:opacity-45",
+        size === "sm" && "px-3 py-1.5 text-xs",
+        size === "md" && "px-4 py-2 text-sm",
         variant === "primary" &&
-          "bg-[color:var(--ink)] text-[color:var(--paper)] shadow-[0_10px_30px_rgba(20,18,16,0.18)] hover:-translate-y-0.5 hover:shadow-[0_18px_46px_rgba(20,18,16,0.22)] active:translate-y-0",
+          "bg-[color:var(--accent)] text-[color:var(--accent-fg)] hover:opacity-90 active:opacity-95",
         variant === "secondary" &&
-          "bg-[color:var(--card)] text-[color:var(--ink)] ring-1 ring-[color:var(--border)] hover:bg-white/70 dark:hover:bg-white/10",
-        variant === "ghost" && "text-[color:var(--ink)] hover:bg-black/5 dark:hover:bg-white/10",
+          "border border-[color:var(--border)] bg-[color:var(--card)] text-[color:var(--ink)] hover:bg-[color:var(--subtle)]",
+        variant === "ghost" &&
+          "text-[color:var(--ink)] hover:bg-[color:var(--subtle)]",
+        variant === "danger" &&
+          "bg-[color:var(--bad-solid)] text-[color:var(--bad-fg)] hover:opacity-90 active:opacity-95",
         className
       )}
       {...props}
     />
   );
 }
-

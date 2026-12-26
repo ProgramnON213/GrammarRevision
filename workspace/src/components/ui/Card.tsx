@@ -5,11 +5,10 @@ export default function Card({ className, ...props }: HTMLAttributes<HTMLDivElem
   return (
     <div
       className={cn(
-        "rounded-2xl bg-[color:var(--card)] shadow-[var(--shadow)] ring-1 ring-[color:var(--border)] backdrop-blur",
+        "rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] shadow-[var(--shadow)]",
         className
       )}
       {...props}
     />
   );
 }
-
