@@ -1,7 +1,9 @@
 {
-  "name": "workspace",
+  "name": "de-thi-truc-tuyen",
   "private": true,
-  "version": "0.0.0",
+  "version": "3.0.0",
+  "description": "Static, link-isolated Vietnamese multi-subject online testing platform with Zen CBT UI, KaTeX/mhchem, Mermaid, and MOET 2025 grading.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,4 +1,9 @@
 <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="32" height="32" fill="#0A0B0D"/>
-<path d="M26.6677 23.7149H8.38057V20.6496H5.33301V8.38159H26.6677V23.7149ZM8.38057 20.6496H23.6201V11.4482H8.38057V20.6496ZM16.0011 16.0021L13.8461 18.1705L11.6913 16.0021L13.8461 13.8337L16.0011 16.0021ZM22.0963 16.0008L19.9414 18.1691L17.7865 16.0008L19.9414 13.8324L22.0963 16.0008Z" fill="#32F08C"/>
+  <rect width="32" height="32" rx="8" fill="#18181B"/>
+  <rect x="7" y="6.5" width="13.5" height="19" rx="2.5" stroke="#FAFAFA" stroke-width="1.8"/>
+  <path d="M10.5 11.5H17" stroke="#FAFAFA" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M10.5 15.5H15.5" stroke="#A1A1AA" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M10.5 19.5H13.5" stroke="#A1A1AA" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="21.5" cy="21.5" r="6" fill="#059669"/>
+  <path d="M19 21.5L20.7 23.2L24.2 19.7" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
