@@ -1,14 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import {
-  ArrowLeft,
-  Award,
-  BookCheck,
-  BookOpen,
-  Clock,
-  FileQuestion,
-  Play,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, Play } from "lucide-react";
 import type { LoadedTest } from "@/types/test";
 import { getQuestionPoints } from "@/utils/questionValidation";
 import { formatPoints, roundPoints } from "@/utils/examSession";
@@ -27,16 +18,22 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
   const [name, setName] = useState(initialStudentName);
   const [nameError, setNameError] = useState<string | null>(null);
 
-  const { totalPoints, hasMoet4TrueFalse } = useMemo(() => {
+  const { totalPoints, hasMoet4TrueFalse, distinctTypeCount } = useMemo(() => {
     let sum = 0;
     let hasMoet4 = false;
+    const types = new Set<string>();
     for (const item of test.questions) {
       sum += getQuestionPoints(item.question);
+      types.add(item.question.type);
       if (item.question.type === "true_false" && item.question.statements.length === 4) {
         hasMoet4 = true;
       }
     }
-    return { totalPoints: roundPoints(sum), hasMoet4TrueFalse: hasMoet4 };
+    return {
+      totalPoints: roundPoints(sum),
+      hasMoet4TrueFalse: hasMoet4,
+      distinctTypeCount: types.size,
+    };
   }, [test.questions]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +51,7 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
       <div className="mb-4">
         <a
           href="#/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--muted)] transition hover:text-[color:var(--ink)]"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-[color:var(--muted)] transition hover:text-[color:var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)]"
         >
           <ArrowLeft size={14} aria-hidden="true" />
           <span>Nhập mã đề khác</span>
@@ -62,44 +59,16 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
       </div>
 
       <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          {test.subject && (
-            <Pill className="font-medium text-[color:var(--ink)]">
-              <BookOpen size={14} aria-hidden="true" />
+        {test.subject && (
+          <div className="mb-3">
+            <Pill tone="accent" className="font-semibold">
+              <BookOpen size={13} aria-hidden="true" />
               <span>{test.subject}</span>
             </Pill>
-          )}
-          <Pill>
-            <FileQuestion size={14} aria-hidden="true" />
-            <span>{test.questions.length} câu hỏi</span>
-          </Pill>
-          <Pill>
-            <Award size={14} aria-hidden="true" />
-            <span>Tổng {formatPoints(totalPoints)} điểm</span>
-          </Pill>
-          <Pill>
-            <Clock size={14} aria-hidden="true" />
-            <span>
-              {test.settings.timeLimitMinutes !== null
-                ? `${test.settings.timeLimitMinutes} phút`
-                : "Không giới hạn thời gian"}
-            </span>
-          </Pill>
-          <Pill>
-            <BookCheck size={14} aria-hidden="true" />
-            <span>
-              {test.settings.showExplanations
-                ? "Xem đáp án & lời giải sau khi nộp"
-                : "Chỉ xem điểm sau khi nộp"}
-            </span>
-          </Pill>
-          <Pill>
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>{test.settings.allowRetake ? "Cho phép làm lại" : "Chỉ làm 1 lần"}</span>
-          </Pill>
-        </div>
+          </div>
+        )}
 
-        <h1 className="mt-5 font-[Fraunces] text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
           {test.title}
         </h1>
         {test.description && (
@@ -109,12 +78,56 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
           />
         )}
 
-        <div className="mt-6 rounded-xl bg-black/[0.03] p-4 text-xs leading-relaxed text-[color:var(--muted)] ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
-          <p className="font-medium text-[color:var(--ink)]">Lưu ý trước khi làm bài</p>
+        <dl className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3">
+            <dt className="text-xs text-[color:var(--muted)]">Số câu hỏi</dt>
+            <dd className="mt-1 font-mono text-sm font-bold tabular-nums text-[color:var(--ink)]">
+              {test.questions.length} câu
+            </dd>
+            <dd className="mt-0.5 text-xs text-[color:var(--muted)]">
+              {distinctTypeCount} dạng câu hỏi
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3">
+            <dt className="text-xs text-[color:var(--muted)]">Tổng điểm</dt>
+            <dd className="mt-1 font-mono text-sm font-bold tabular-nums text-[color:var(--ink)]">
+              {formatPoints(totalPoints)} điểm
+            </dd>
+            <dd className="mt-0.5 text-xs text-[color:var(--muted)]">
+              {hasMoet4TrueFalse ? "Chuẩn MOET 2025" : "Chấm điểm tự động"}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3">
+            <dt className="text-xs text-[color:var(--muted)]">Thời gian</dt>
+            <dd className="mt-1 font-mono text-sm font-bold tabular-nums text-[color:var(--ink)]">
+              {test.settings.timeLimitMinutes !== null
+                ? `${test.settings.timeLimitMinutes} phút`
+                : "Không giới hạn"}
+            </dd>
+            <dd className="mt-0.5 text-xs text-[color:var(--muted)]">
+              {test.settings.timeLimitMinutes !== null
+                ? "Tự động nộp khi hết"
+                : "Nộp bài thủ công"}
+            </dd>
+          </div>
+
+          <div className="rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3">
+            <dt className="text-xs text-[color:var(--muted)]">Chế độ xem lại</dt>
+            <dd className="mt-1 text-sm font-bold text-[color:var(--ink)]">
+              {test.settings.showExplanations ? "Có lời giải" : "Chỉ xem điểm"}
+            </dd>
+            <dd className="mt-0.5 text-xs text-[color:var(--muted)]">
+              {test.settings.allowRetake ? "Cho phép làm lại" : "Chỉ làm 1 lần"}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="mt-5 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-4 text-xs leading-relaxed text-[color:var(--muted)]">
+          <p className="font-semibold text-[color:var(--ink)]">Lưu ý trước khi làm bài</p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
-            <li>
-              Bạn có thể chuyển đổi tự do giữa các câu hỏi bằng bảng danh sách câu hỏi bên cạnh.
-            </li>
+            <li>Bạn có thể chuyển đổi tự do giữa các câu hỏi bằng bảng danh sách câu hỏi.</li>
             <li>Bài làm được tự động lưu tạm trên trình duyệt nếu trang bị tải lại.</li>
             <li>
               {test.settings.timeLimitMinutes !== null
@@ -135,9 +148,9 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
             <div>
               <label
                 htmlFor="student-name-input"
-                className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
+                className="block text-xs font-semibold uppercase tracking-wider text-[color:var(--muted)]"
               >
-                Họ và tên <span className="text-[color:var(--accent-2)]">*</span>
+                Họ và tên <span className="text-[color:var(--bad)]">*</span>
               </label>
               <input
                 id="student-name-input"
@@ -153,13 +166,13 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
                 aria-required="true"
                 aria-invalid={nameError ? "true" : "false"}
                 aria-describedby={nameError ? "student-name-error" : undefined}
-                className="mt-2 w-full rounded-xl bg-white/75 px-3.5 py-2.5 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] placeholder:text-[color:var(--muted)]/70 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/5"
+                className="mt-2 min-h-[44px] w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3.5 py-2.5 text-sm text-[color:var(--ink)] placeholder:text-[color:var(--muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] focus:ring-offset-2 focus:ring-offset-[color:var(--card)]"
               />
               {nameError && (
                 <p
                   id="student-name-error"
                   role="alert"
-                  className="mt-2 text-xs font-medium text-[color:var(--accent-2)]"
+                  className="mt-2 text-xs font-medium text-[color:var(--bad)]"
                 >
                   {nameError}
                 </p>
@@ -167,7 +180,7 @@ export default function ExamIntro({ test, initialStudentName, onStart }: ExamInt
             </div>
           )}
 
-          <Button type="submit" className="w-full py-2.5">
+          <Button type="submit" className="min-h-[44px] w-full py-2.5">
             <Play size={16} aria-hidden="true" />
             <span>Bắt đầu làm bài</span>
           </Button>

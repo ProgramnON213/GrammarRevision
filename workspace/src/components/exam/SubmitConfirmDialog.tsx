@@ -13,6 +13,9 @@ type SubmitConfirmDialogProps = {
   onConfirm: () => void;
 };
 
+const FOCUSABLE_SELECTOR =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 export default function SubmitConfirmDialog({
   isOpen,
   totalQuestions,
@@ -23,21 +26,65 @@ export default function SubmitConfirmDialog({
   onConfirm,
 }: SubmitConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!isOpen) return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onCancel();
+        onCancelRef.current();
+        return;
+      }
+
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter(
+          (el) =>
+            !el.hasAttribute("disabled") &&
+            el.getAttribute("aria-hidden") !== "true" &&
+            el.tabIndex >= 0
+        );
+
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement;
+
+        if (event.shiftKey) {
+          if (activeEl === first || !dialogRef.current.contains(activeEl)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (activeEl === last || !dialogRef.current.contains(activeEl)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onCancel]);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && document.contains(prev)) {
+        prev.focus();
+      }
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -56,7 +103,7 @@ export default function SubmitConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={onCancel}
     >
       <div
@@ -69,27 +116,25 @@ export default function SubmitConfirmDialog({
         className="w-full max-w-md focus:outline-none"
         onClick={(event) => event.stopPropagation()}
       >
-        <Card className="bg-[color:var(--paper)] p-6">
+        <Card className="p-6">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/5 dark:bg-white/10">
+            <div
+              className={
+                hasWarnings
+                  ? "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color:var(--warn-border)] bg-[color:var(--warn-soft)] text-[color:var(--warn)]"
+                  : "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ok-border)] bg-[color:var(--ok-soft)] text-[color:var(--ok)]"
+              }
+            >
               {hasWarnings ? (
-                <AlertTriangle
-                  size={20}
-                  className="text-[color:var(--accent-2)]"
-                  aria-hidden="true"
-                />
+                <AlertTriangle size={20} aria-hidden="true" />
               ) : (
-                <CheckCircle2
-                  size={20}
-                  className="text-[color:var(--accent)]"
-                  aria-hidden="true"
-                />
+                <CheckCircle2 size={20} aria-hidden="true" />
               )}
             </div>
             <div>
               <h2
                 id="submit-dialog-title"
-                className="font-[Fraunces] text-xl font-semibold text-[color:var(--ink)]"
+                className="text-xl font-semibold tracking-tight text-[color:var(--ink)]"
               >
                 Xác nhận nộp bài?
               </h2>
@@ -99,42 +144,44 @@ export default function SubmitConfirmDialog({
             </div>
           </div>
 
-          <dl className="mt-5 grid grid-cols-3 gap-2 rounded-xl bg-black/[0.03] p-3 text-center ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
+          <dl className="mt-5 grid grid-cols-3 gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3 text-center">
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Đã hoàn thành</dt>
-              <dd className="mt-0.5 text-lg font-semibold text-[color:var(--ink)]">
+              <dt className="text-xs text-[color:var(--muted)]">Đã hoàn thành</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[color:var(--ink)]">
                 {completedCount}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Chưa xong</dt>
+              <dt className="text-xs text-[color:var(--muted)]">Chưa xong</dt>
               <dd
                 className={
                   incompleteCount > 0
-                    ? "mt-0.5 text-lg font-semibold text-[color:var(--accent-2)]"
-                    : "mt-0.5 text-lg font-semibold text-[color:var(--ink)]"
+                    ? "mt-0.5 font-mono text-lg font-semibold tabular-nums text-[color:var(--warn)]"
+                    : "mt-0.5 font-mono text-lg font-semibold tabular-nums text-[color:var(--ink)]"
                 }
               >
                 {incompleteCount}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-[color:var(--muted)]">Đánh dấu</dt>
-              <dd className="mt-0.5 text-lg font-semibold text-[color:var(--ink)]">
+              <dt className="text-xs text-[color:var(--muted)]">Đánh dấu</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[color:var(--ink)]">
                 {flaggedCount}
               </dd>
             </div>
           </dl>
 
           {warningText && (
-            <p className="mt-3 text-xs font-medium text-[color:var(--accent-2)]">{warningText}</p>
+            <p className="mt-3 rounded-lg border border-[color:var(--warn-border)] bg-[color:var(--warn-soft)] px-3 py-2 text-xs font-medium text-[color:var(--warn)]">
+              {warningText}
+            </p>
           )}
 
           <div className="mt-6 flex items-center justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={onCancel}>
+            <Button type="button" variant="secondary" onClick={onCancel} className="min-h-[40px]">
               Tiếp tục làm bài
             </Button>
-            <Button type="button" variant="primary" onClick={onConfirm}>
+            <Button type="button" variant="primary" onClick={onConfirm} className="min-h-[40px]">
               Nộp bài
             </Button>
           </div>

@@ -32,13 +32,13 @@ export default function ExamTimer({ endsAt, onExpire }: ExamTimerProps) {
       aria-live="off"
       aria-label={`Thời gian còn lại ${formatted}`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-semibold ring-1",
+        "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums sm:text-sm",
         isLowTime
-          ? "bg-[color:var(--accent-2)]/15 text-[color:var(--accent-2)] ring-[color:var(--accent-2)]/40"
-          : "bg-white/60 text-[color:var(--ink)] ring-[color:var(--border)] dark:bg-white/5"
+          ? "border-[color:var(--bad-border)] bg-[color:var(--bad-soft)] text-[color:var(--bad)]"
+          : "border-[color:var(--border)] bg-[color:var(--subtle)] text-[color:var(--ink)]"
       )}
     >
-      <Clock size={15} aria-hidden="true" />
+      <Clock size={14} aria-hidden="true" />
       <span>{formatted}</span>
     </div>
   );

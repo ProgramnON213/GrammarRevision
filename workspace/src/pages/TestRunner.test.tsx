@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AppShell from "@/components/AppShell";
 import { useExamStore } from "@/stores/useExamStore";
 import TestRunner from "./TestRunner";
 
@@ -173,5 +174,184 @@ describe("TestRunner UI interactions", () => {
     expect(useExamStore.getState().phase).toBe("submitted");
     expect(useExamStore.getState().result?.submitReason).toBe("timeout");
     expect(container.textContent).toContain("Tự động nộp khi hết giờ");
+  });
+
+  it("activates AppShell focus mode, renders sticky chrome + ProgressBar, and gates shortcuts while QuestionPalette drawer is open", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => createTimedTestPayload(10),
+      })
+    );
+
+    await act(async () => {
+      root.render(
+        <AppShell>
+          <TestRunner token="runner-ui-test" />
+        </AppShell>
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Intro keeps outer AppShell header visible
+    expect(container.querySelector("header.no-print")?.textContent).toContain(
+      "Đề Thi Trực Tuyến"
+    );
+
+    const startBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Bắt đầu làm bài")
+    );
+    await act(async () => {
+      startBtn?.click();
+    });
+
+    expect(useExamStore.getState().phase).toBe("taking");
+    // Outer AppShell header collapsed in Focus Mode; TestRunner renders unified sticky top bar
+    expect(container.querySelector("header.no-print")).toBeNull();
+    expect(container.textContent).not.toContain("Đề Thi Trực Tuyến");
+
+    // Flex min-h-screen flex-col + sticky top bar + ProgressBar + centered max-w-3xl + sticky bottom dock
+    const layoutRoot = container.querySelector(".flex.min-h-screen.flex-col");
+    expect(layoutRoot).not.toBeNull();
+    expect(container.querySelector(".sticky.top-0")).not.toBeNull();
+    expect(container.querySelector(".sticky.bottom-0")).not.toBeNull();
+    expect(container.querySelector(".flex-1 .max-w-3xl, .max-w-3xl.flex-1")).not.toBeNull();
+
+    const progressBar = container.querySelector('[role="progressbar"]');
+    expect(progressBar).not.toBeNull();
+    expect(progressBar?.getAttribute("aria-valuemax")).toBe("2");
+
+    // Subtle metadata eyebrow
+    expect(container.textContent).toContain("Câu 1 / 2 · Trắc nghiệm · 1 điểm");
+
+    // Dock drawer trigger
+    const drawerTrigger = container.querySelector(
+      'button[aria-controls="question-palette-drawer"]'
+    ) as HTMLButtonElement | null;
+    expect(drawerTrigger).not.toBeNull();
+    expect(drawerTrigger?.getAttribute("aria-expanded")).toBe("false");
+    expect(drawerTrigger?.textContent).toContain("Câu 1/2 · Danh sách");
+
+    // Open drawer
+    await act(async () => {
+      drawerTrigger?.click();
+    });
+
+    expect(drawerTrigger?.getAttribute("aria-expanded")).toBe("true");
+    const drawer = container.querySelector('#question-palette-drawer[role="dialog"]');
+    expect(drawer).not.toBeNull();
+
+    // Shortcuts MUST be ignored while drawer is open
+    const [q1] = useExamStore.getState().questionOrder;
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(useExamStore.getState().answers[q1]).toBeUndefined();
+    expect(useExamStore.getState().flaggedIds).toEqual([]);
+    expect(useExamStore.getState().currentIndex).toBe(0);
+
+    // Escape closes drawer and restores focus to dock trigger
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector("#question-palette-drawer")).toBeNull();
+    expect(drawerTrigger?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(drawerTrigger);
+
+    // Reopen drawer and click tile 2 to navigate & close
+    await act(async () => {
+      drawerTrigger?.click();
+    });
+    const tile2 = container.querySelector(
+      '#question-palette-drawer button[aria-label*="Câu 2"]'
+    ) as HTMLButtonElement;
+    await act(async () => {
+      tile2.click();
+    });
+    expect(useExamStore.getState().currentIndex).toBe(1);
+    expect(container.querySelector("#question-palette-drawer")).toBeNull();
+
+    // Last question shows "Kiểm tra & Nộp bài"
+    expect(container.textContent).toContain("Kiểm tra & Nộp bài");
+
+    // Submitting restores outer AppShell header
+    const submitBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Nộp bài")
+    );
+    await act(async () => {
+      submitBtn?.click();
+    });
+    const confirmBtn = Array.from(
+      container.querySelectorAll('[role="dialog"] button')
+    ).find((btn) => btn.textContent?.trim() === "Nộp bài") as HTMLButtonElement;
+    await act(async () => {
+      confirmBtn.click();
+    });
+
+    expect(useExamStore.getState().phase).toBe("submitted");
+    expect(container.querySelector("header.no-print")?.textContent).toContain(
+      "Đề Thi Trực Tuyến"
+    );
+  });
+
+  it("closes QuestionPalette drawer cleanly when countdown expires", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-20T10:00:00.000Z"));
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => createTimedTestPayload(1),
+      })
+    );
+
+    await act(async () => {
+      root.render(
+        <AppShell>
+          <TestRunner token="runner-ui-test" />
+        </AppShell>
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const startBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("Bắt đầu làm bài")
+    );
+    await act(async () => {
+      startBtn?.click();
+    });
+
+    const drawerTrigger = container.querySelector(
+      'button[aria-controls="question-palette-drawer"]'
+    ) as HTMLButtonElement | null;
+    await act(async () => {
+      drawerTrigger?.click();
+    });
+    expect(container.querySelector("#question-palette-drawer")).not.toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(61_000);
+    });
+
+    expect(useExamStore.getState().phase).toBe("submitted");
+    expect(container.querySelector("#question-palette-drawer")).toBeNull();
+    expect(container.textContent).toContain("Tự động nộp khi hết giờ");
+    expect(container.querySelector("header.no-print")?.textContent).toContain(
+      "Đề Thi Trực Tuyến"
+    );
   });
 });
