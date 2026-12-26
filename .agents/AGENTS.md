@@ -42,7 +42,7 @@ Run all commands from `workspace/`:
 - `workspace/dev/` — Dev-only Node middleware helpers (`saveTestMiddleware.ts` + tests; never bundled into production)
 - `workspace/src/types/` — Shared TypeScript domain contracts (`grammar.ts`, `test.ts`)
 - `workspace/src/utils/` — Pure parsing, validation, loading, rich-content sanitization (`richContent.ts`, `mermaidRenderer.ts`), grading, scorecard analytics (`scorecardAnalytics.ts`), and storage utilities (with colocated `*.test.ts`)
-- `workspace/src/hooks/` — Reusable React hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts`)
+- `workspace/src/hooks/` — Reusable React hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts`, `useModalDialog.ts`)
 - `workspace/src/stores/` — Zustand state stores (selective selectors only)
 - `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`, `ProgressBar`)
 - `workspace/src/components/rich/` — XSS-safe rich content & lazy Mermaid diagram renderers (`RichContent.tsx`, `MermaidDiagram.tsx`)
@@ -69,7 +69,7 @@ Run all commands from `workspace/`:
    }
    ```
 5. **Deterministic Question IDs:** Compute IDs via `buildQuestionId(q)` — preserving the exact V1 key `q_fnv1aBase36(normalize(category)|normalize(subcategory)|normalize(question))` for `mcq` and prefixing `${q.type}|` plus normalized options (`multi_select`) or statement texts (`true_false`).
-6. **Rich-Content Safety, Lazy Mermaid & Code Splitting:** All Markdown/LaTeX/SVG/Mermaid output must pass through `sanitizeRichHtml()` (`DOMPurify`, rejecting control-char URL schemes, `srcset`, unsafe inline CSS like `url()`/`position: fixed`, external SVG `href`/`xlink:href`, and `foreignObject`), use collision-free sentinel tokens and bounded KaTeX options (`trust: false`, `maxExpand`), and keep `mermaid` (`import("mermaid")` inside `workspace/src/utils/mermaidRenderer.ts`) and `TestRunner` (`lazy()` in `App.tsx`) code-split from the initial `#/` entry chunk (see `ADR-005`).
+6. **Rich-Content Safety, Lazy Mermaid & Code Splitting:** All Markdown/LaTeX/SVG/Mermaid output must pass through `sanitizeRichHtml()` (`DOMPurify`, rejecting control-char URL schemes, `srcset`, unsafe inline CSS like `url()`/`position: fixed`, external SVG `href`/`xlink:href`, and `foreignObject`), use collision-free sentinel tokens and bounded KaTeX options (`trust: false`, `maxExpand`), and keep `mermaid` (`import("mermaid")` inside `workspace/src/utils/mermaidRenderer.ts`), `katex/dist/katex.min.css` (imported inside `RichContent.tsx`), and `TestRunner` (`lazy()` in `App.tsx`) code-split from the initial `#/` entry chunk (see `ADR-005`, `ADR-008`).
 7. **Multi-Type MOET 2025 Grading & Storage V2:** Exam answers use the discriminated `StudentAnswer` union (`mcq`, `multi_select`, `true_false`) persisted under `azota-exam-v2:<token>` (`version: 2`); 4-statement `true_false` items follow MOET 2025 progressive scoring (`0/10/25/50/100%`) and preserve canonical `a/b/c/d` ordering even when `shuffleOptions: true` (see `ADR-007`).
 
 ## Code Conventions

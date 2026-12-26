@@ -40,6 +40,9 @@ Files owned exclusively by `exam-zen-ui` (strictly disjoint from `scorecard-ui` 
 
 ```text
 workspace/src/
+├── hooks/
+│   ├── useModalDialog.ts                    → Shared Escape, jsdom-safe Tab focus trap, and guarded focus-restoration hook for modal dialogs
+│   └── useModalDialog.test.tsx              → Unit tests for focus trap, Escape handling, callback ref stability, and detached-trigger guard
 ├── pages/
 │   ├── AccessGate.tsx                       → Zen card, solid input + --focus-ring, --bad error state
 │   ├── AccessGate.test.tsx                  → Unit tests for token/URL extraction and validation alerts

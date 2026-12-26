@@ -64,7 +64,7 @@ The platform is organized into modular capabilities documented in [spec/capabili
   - `dev/` — Dev-only Node middleware (`saveTestMiddleware.ts` + `saveTestMiddleware.test.ts`; never bundled into production)
   - `src/types/` — Shared domain types (`grammar.ts`, `test.ts`)
   - `src/utils/` — Pure validation, test loading, rich-content sanitization, lazy Mermaid rendering, grading, scorecard analytics (`scorecardAnalytics.ts`), storage, and builder utilities + colocated Vitest suites
-  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts` + colocated Vitest suites)
+  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts`, `useModalDialog.ts` + colocated Vitest suites)
   - `src/stores/` — Zustand exam state machine (`useExamStore.ts` + `.test.ts`)
   - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`, `ProgressBar`)
   - `src/components/rich/` — XSS-safe `<RichContent />` and lazy-loaded `<MermaidDiagram />` components

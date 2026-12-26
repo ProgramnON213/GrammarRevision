@@ -105,6 +105,7 @@ export type ScoreRingMetrics = {
 };
 
 export function getPerformanceBadge(scoreOutOf10: number): PerformanceBadge;
+export function formatClampedScoreOutOf10(scoreOutOf10: number): string;
 export function computeTopicBreakdowns(
   items: readonly GradedQuestion[],
   testSubject?: string

@@ -20,9 +20,10 @@ All notable user-facing changes to the Azota-Style Test Platform are documented 
 ### Changed
 - Organized existing English grammar banks under `exercise/english/*.json` (contents unchanged; flat `exercise/*.json` remains supported) and enforced unique `options` on both `mcq` and `multi_select`.
 - Lazy-loaded `TestRunner` at the route boundary and split stable vendor chunks (`react-vendor`, `katex-vendor`, `rich-markdown`), cutting initial `#/` JS from `657.28 kB` (`199.47 kB` gzip) to `191.96 kB` (`62.02 kB` gzip) with zero chunk-size warnings.
-- Consolidated duplicated question-type label switches and object guards into `questionValidation.ts`, precomputed searchable bank text in `QuestionPicker`, and eliminated redundant per-render status passes in `QuestionPalette` and `ExamScorecard`.
+- Consolidated duplicated question-type label switches and object guards into `questionValidation.ts`, shared modal keyboard/focus-trap logic into `useModalDialog.ts` (avoiding closed-drawer recalculations in `QuestionPalette`), deduplicated MCQ/Multi-Select option button rendering in `QuestionAnswerInput`, added a native `"bad"` tone to `ProgressBar`, precomputed searchable bank text in `QuestionPicker`, and split `katex/dist/katex.min.css` out of global `index.css` into `RichContent.tsx` (cutting `#/` initial render-blocking CSS from `58.64 kB` / `14.53 kB` gzip to `29.22 kB` / `6.38 kB` gzip).
 
 ### Fixed
+- Fixed incomplete `@media print` semantic token resets in Dark Mode (`--ok*`, `--bad*`, `--warn*`, `--shadow`, `--focus-ring`) and unified clamped 2-decimal score formatting (`formatClampedScoreOutOf10`) across `ScoreRing` and `ExamScorecard`.
 - Prevented `QuestionId` collisions on `multi_select` and `true_false` questions sharing generic prompt stems by hashing normalized options/statement texts (keeping V1 `mcq` IDs unchanged) and surfacing a `ParseIssue` warning when `teacherBank.ts` skips duplicate IDs.
 - Enforced a `0.0001` minimum on question `points` so very small decimal weights cannot round `maxPoints` to `0` and invalidate saved results on reload.
 - Fixed `$...$` / `\[...\]` parsing around unmatched multi-backtick runs and escaped backslashes (`\\`), fixed $O(N^2)$ line slicing in `protectCodeRegions()`, and stopped `QuestionPicker` from slicing LaTeX formulas mid-expression in the selected-questions sidebar.

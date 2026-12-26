@@ -141,10 +141,12 @@ export type PillProps = HTMLAttributes<HTMLSpanElement> & {
 export default function Pill(props: PillProps): JSX.Element;
 
 // workspace/src/components/ui/ProgressBar.tsx
+export type ProgressBarTone = "ok" | "accent" | "warn" | "bad";
+
 export type ProgressBarProps = {
   value: number;
   max: number;
-  tone?: "ok" | "accent" | "warn";
+  tone?: ProgressBarTone;
   label?: string;
   className?: string;
 };
@@ -196,7 +198,8 @@ Key conventions:
 - Strict TypeScript (`strict: true`), functional components with hooks, `cn()` for conditional classes.
 - Never use arbitrary `font-[Fraunces]` or hardcoded light/dark palette hexes inside components—always reference semantic CSS custom properties (`var(--card)`, `var(--border)`, `var(--ok)`, etc.).
 - Use `tabular-nums` (`font-mono tabular-nums`) on numeric counters, timers, and scores.
-- Preserve `@media print` readability (white paper background, dark ink, `.no-print` hiding chrome, visible rich-content tables/equations).
+- Preserve `@media print` readability (white paper background, dark ink, full light-mode semantic token reset for `.dark:root`, `.no-print` hiding chrome, visible rich-content tables/equations).
+- Keep `katex/dist/katex.min.css` imported inside `workspace/src/components/rich/RichContent.tsx` rather than global `index.css` so initial `#/` entry CSS excludes KaTeX styles until a lazy rich-content route loads.
 
 ## Testing Strategy
 
