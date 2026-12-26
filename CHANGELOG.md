@@ -4,7 +4,10 @@ All notable user-facing changes to the Azota-Style Test Platform are documented 
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-26
+
 ### Added
+- **Product polish & open-source readiness:** Added custom Zen CBT favicon (`workspace/public/favicon.svg`), OpenGraph & `theme-color` metadata (`workspace/index.html`), MIT `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, GitHub issue/PR templates, and a product-focused `README.md` with live demo links, architecture diagram, and teacher quickstart.
 - **Rich academic content renderer (`rich-content`):** Added XSS-safe `<RichContent />` and `<MermaidDiagram />` components supporting Markdown, responsive GFM tables, KaTeX LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`), `mhchem` chemistry equations (`\ce{...}`, `\pu{...}`), static images, sanitized inline SVG, and strictly lazy-loaded Mermaid diagrams with Light/Dark theme and print styling.
 - **Multi-type & multi-subject question contract (`test-package-v2`):** Extended the `Question` schema into a backward-compatible discriminated union supporting single-choice (`mcq`), multi-select (`multi_select`), and Vietnamese `"Đúng Sai"` (`true_false` with auto-assigned `a/b/c/d` statement IDs), optional `subject` and per-question `points`, `TestDefinition` `version: 1 | 2`, and recursive `exercise/<subject>/*.json` validation.
 - **Multi-subject sample banks & V2 test fixture:** Added sample Vietnamese Math (`exercise/math/ham-so-va-hinh-hoc.json`) and Chemistry (`exercise/chemistry/hoa-hoc-co-ban.json`) banks plus `workspace/public/tests/sample-multi-subject.json`.

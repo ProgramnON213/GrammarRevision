@@ -1,80 +1,183 @@
-# Azota-Style Multi-Subject Test Platform
+<div align="center">
 
-A static, link-isolated Vietnamese multi-subject testing web app deployed on GitHub Pages (originally built for English grammar revision and evolved in V2 to support multiple subjects, rich academic content, and three auto-graded question types: single-choice MCQ, multi-select MCQ, and Vietnamese `"Đúng / Sai"` with MOET 2025 progressive scoring). Students only access individual tests through direct links (`#/t/<token>`), while teachers compose tests locally from `exercise/<subject>/*.json` in Vite dev mode (`#/teacher`).
+# Đề Thi Trực Tuyến
 
-## Quick Start
+**Static, link-isolated Vietnamese multi-subject online testing platform — deployed on GitHub Pages with zero backend.**
+
+[![Deploy to GitHub Pages](https://github.com/ProgramnON213/GrammarRevision/actions/workflows/deploy.yml/badge.svg)](https://github.com/ProgramnON213/GrammarRevision/actions/workflows/deploy.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-059669?style=flat)](https://programnon213.github.io/GrammarRevision/)
+[![Version](https://img.shields.io/badge/version-3.0.0-18181b?style=flat)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat)](workspace/tsconfig.json)
+
+[**Open Student Access Gate ↗**](https://programnon213.github.io/GrammarRevision/) · [**Try Multi-Subject STEM & English Demo ↗**](https://programnon213.github.io/GrammarRevision/#/t/sample-multi-subject) · [**Try English Past Simple Demo ↗**](https://programnon213.github.io/GrammarRevision/#/t/sample-past-simple)
+
+</div>
+
+---
+
+## Live Demos
+
+Students never see a public test directory — each exam opens only from its direct token link (`#/t/<token>`):
+
+| Demo Exam | Question Types & Rich Content | Direct Link |
+|---|---|---|
+| **Multi-Subject V2 Demo** (Math, Chemistry, English) | `mcq`, `multi_select`, MOET 2025 `true_false`, KaTeX, `mhchem`, GFM tables, inline SVG, lazy Mermaid | [Open `#/t/sample-multi-subject` ↗](https://programnon213.github.io/GrammarRevision/#/t/sample-multi-subject) |
+| **English Past Simple V1 Demo** | Classic single-choice MCQ (100% V1 backward compatibility) | [Open `#/t/sample-past-simple` ↗](https://programnon213.github.io/GrammarRevision/#/t/sample-past-simple) |
+| **Student Access Gate** | Paste a teacher's link or enter a test code manually | [Open `#/` ↗](https://programnon213.github.io/GrammarRevision/) |
+
+---
+
+## Key Features
+
+- **Zen CBT Focus Mode (Light & Dark):** Distraction-free exam experience built with **Be Vietnam Pro** typography (clean Vietnamese diacritics), high-contrast solid surfaces, a single sticky exam bar + live progress bar, keyboard shortcuts (`1`–`9`, `←`/`→`, `F`), and an accessible on-demand Question Palette drawer (`Escape`, focus trap, partial/flagged indicators).
+- **MOET 2025 Multi-Type Grading:** Auto-grades single-choice (`mcq`), multi-select (`multi_select`), and Vietnamese **Đúng / Sai** (`true_false`) with MOET 2025 progressive partial scoring (`0% / 10% / 25% / 50% / 100%` for 4-statement items) normalized to a 10-point scale.
+- **Rich Academic Content (XSS-Hardened):** Renders Markdown, responsive GFM tables, KaTeX LaTeX (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`), chemistry equations (`\ce{...}`, `\pu{...}`), static images, sanitized inline SVG, and lazy-loaded Mermaid diagrams — all sanitized through `DOMPurify`.
+- **Visual Scorecard & Print-Ready PDF:** Displays an SVG circular `ScoreRing` (thang 10), Vietnamese performance tier badges (`Xuất sắc` → `Cần cố gắng`), topic/subject accuracy breakdown bars, review filter tabs, clipboard summary export, and dark-mode-safe `@media print` styling.
+- **Resilient Local Persistence:** In-progress answers, shuffled question/option order, flags, and countdown deadlines survive page refreshes in `localStorage` (`azota-exam-v2:<token>`) with zero server tracking.
+- **Dev-Only Teacher Studio (`#/teacher`):** Localhost exam composer loading `exercise/<subject>/*.json` with 5 cascading filters, live rich-content previews, random sampling, one-click save to `workspace/public/tests/<token>.json`, and verified **zero** leakage into production builds.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  subgraph Local["Local Teacher Workflow (vite dev only)"]
+    Banks["exercise/<subject>/*.json"] --> Studio["Teacher Studio (#/teacher)"]
+    Studio -- "POST /__dev/save-test" --> Tests["workspace/public/tests/<token>.json"]
+  end
+
+  subgraph Prod["Static Production Build (GitHub Pages)"]
+    Tests -- "git push -> CI gates" --> GH["GitHub Pages Static Host"]
+    GH --> Gate["Access Gate (#/)"]
+    Gate -- "#/t/<token>" --> Runner["Lazy TestRunner + KaTeX + Mermaid"]
+    Runner <--> LS["Browser localStorage (azota-exam-v2)"]
+  end
+```
+
+---
+
+## For Teachers: Create & Publish a Test in 3 Minutes
+
+**Prerequisite:** Node.js `24+` (or `>= 22.22.2`).
 
 ```bash
-cd workspace
+git clone https://github.com/ProgramnON213/GrammarRevision.git
+cd GrammarRevision/workspace
 npm install
 npm run dev
 ```
 
-Once the dev server is running (default `http://localhost:5173/`):
-- **Student Access Gate:** `#/` (enter a test code or paste a full `#/t/<token>` link)
-- **Sample Tests:**
-  - `#/t/sample-past-simple` (V1 English MCQ sample: `workspace/public/tests/sample-past-simple.json`)
-  - `#/t/sample-multi-subject` (V2 Math/Chemistry multi-type & rich-content sample: `workspace/public/tests/sample-multi-subject.json`)
-- **Teacher Test Builder (dev-only):** `#/teacher` (loads `exercise/**/*.json`, saves directly to `workspace/public/tests/<token>.json` via `POST /__dev/save-test`, and previews immediately at `#/t/<token>`)
+1. Open **`http://localhost:5173/#/teacher`** in your browser.
+2. Fill in the test title, subject, time limit, shuffle/review rules, and unguessable token (or click **Tạo mã mới**).
+3. Filter `exercise/**/*.json` by subject, question type, category, subcategory, or search keyword; pick questions manually or use **Thêm ngẫu nhiên**.
+4. Click **Lưu vào public/tests/** in the sticky bottom publish dock, then click **Mở xem trước** to test it live at `#/t/<token>`.
+5. Commit `workspace/public/tests/<token>.json` and push to `main` — GitHub Actions automatically validates schema/lint/tests/security and publishes to GitHub Pages.
+6. Share the generated `#/t/<token>` link with students.
 
-To publish a newly created test to GitHub Pages, commit `workspace/public/tests/<token>.json` and push to `main` (`.github/workflows/deploy.yml`).
+---
 
-## Commands
+## Question Bank JSON Format
+
+Author question banks under `exercise/<subject>/<topic>.json` (for example `exercise/math/`, `exercise/chemistry/`, `exercise/english/`). Every bank is automatically schema-tested by `npm run test`.
+
+```json
+[
+  {
+    "type": "mcq",
+    "subject": "Toán",
+    "category": "Hàm số",
+    "subcategory": "Cực trị",
+    "points": 0.25,
+    "question": "Giá trị cực đại của $f(x) = -x^2 + 4x$ bằng bao nhiêu?",
+    "options": ["$2$", "$4$", "$6$", "$8$"],
+    "correctAnswer": "$4$",
+    "explanation": "Ta có $f(x) = -(x - 2)^2 + 4 \\le 4$."
+  },
+  {
+    "type": "multi_select",
+    "subject": "Toán",
+    "category": "Số học",
+    "subcategory": "Số nguyên tố",
+    "points": 0.5,
+    "question": "Chọn **tất cả** các số nguyên tố:",
+    "options": ["$2$", "$9$", "$13$", "$21$"],
+    "correctAnswers": ["$2$", "$13$"],
+    "explanation": "$2$ và $13$ chỉ chia hết cho $1$ và chính nó."
+  },
+  {
+    "type": "true_false",
+    "subject": "Hóa học",
+    "category": "Hóa vô cơ",
+    "subcategory": "Dung dịch & pH",
+    "points": 1,
+    "question": "Xét dung dịch $\\ce{HCl}$ ($\\text{pH} = 1$) ở $25^\\circ\\text{C}$:",
+    "statements": [
+      { "id": "a", "text": "Làm quỳ tím hóa đỏ.", "correct": true },
+      { "id": "b", "text": "Có môi trường kiềm.", "correct": false },
+      { "id": "c", "text": "Phản ứng trung hòa với $\\ce{NaOH}$.", "correct": true },
+      { "id": "d", "text": "Không dẫn điện.", "correct": false }
+    ],
+    "explanation": "$\\ce{HCl}$ là chất điện li mạnh có tính axit."
+  }
+]
+```
+
+> Omitting `"type"` defaults to `"mcq"`, omitting `"points"` defaults to `1`, and omitting `statements[].id` auto-assigns `"a"`, `"b"`, `"c"`, `"d"`… (full V1 compatibility).
+
+---
+
+## Development Commands
 
 Run all commands from `workspace/`:
 
 | Command | Description |
-|---------|-------------|
+|---|---|
 | `npm install` | Install frontend and dev tooling dependencies |
 | `npm run dev` | Start Vite dev server (enables `#/teacher` and `POST /__dev/save-test`) |
-| `npm run check` | TypeScript strict type-check (`tsc -b --noEmit` across `src/`, `dev/`, and `vite.config.ts`) |
+| `npm run check` | TypeScript strict type-check (`tsc -b --noEmit` across `src/`, `dev/`, `vite.config.ts`) |
 | `npm run lint` | Run ESLint across `workspace/` |
-| `npm run test` | Run Vitest unit, component, middleware security, and JSON bank schema tests |
+| `npm run test` | Run all 32 Vitest suites (227 unit, UI, middleware security, and JSON schema tests) |
 | `npm run test:watch` | Run Vitest in watch mode |
-| `npm run build` | Type-check and build production static bundle to `workspace/dist/` (strips `#/teacher` and `exercise/**/*.json`, code-splits `TestRunner` and vendor chunks) |
+| `npm run build` | Type-check and build production static bundle to `workspace/dist/` |
 | `npm run preview` | Preview the built production bundle locally |
-| `npm audit --audit-level=high` | Check committed `package-lock.json` for high/critical vulnerabilities (also enforced in CI) |
+| `npm audit --audit-level=high` | Check `package-lock.json` for high/critical vulnerabilities (enforced in CI) |
 
-## Architecture & Decisions
+---
 
-The platform is organized into modular capabilities documented in [spec/capability-map.md](spec/capability-map.md) (V1: `test-package`, `exam-runner`, dev-only `teacher-builder`; V2: `rich-content`, `test-package-v2`, `exam-runner-v2`, `teacher-builder-v2`; V3 — Zen CBT UI Revamp, all implemented: `ui-foundation`, `exam-zen-ui`, `scorecard-ui`, `teacher-studio-ui`). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
+## Performance & Security Highlights
 
-- [ADR-001: Static Link-Isolated Test Delivery on GitHub Pages](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) — Hash URLs, per-token static JSON fetches, zero public catalog, SPA fallback handling, and capability-URL limits.
-- [ADR-002: Dev-Only Teacher Builder and Production Bundle Isolation](docs/decisions/ADR-002-dev-only-teacher-builder-and-bundle-isolation.md) — `import.meta.env.DEV` tree-shaking, `command === "serve"` gating, and hardened `POST /__dev/save-test` middleware.
-- [ADR-003: Client-Side Azota Exam Engine, Grading, and Persistence](docs/decisions/ADR-003-azota-exam-session-grading-and-storage.md) — 10-point Azota scoring, deterministic FNV-1a question IDs, drift-free `ExamTimer`, and validated per-token `localStorage`.
-- [ADR-004: Native `hashchange` Router](docs/decisions/ADR-004-native-hashchange-router.md) — Replacing `react-router-dom` with a lightweight `useHashRoute` hook (`-39 kB` raw / `-13.7 kB` gzip).
-- [ADR-005: Client-Side Rich-Content Rendering Pipeline with KaTeX/mhchem, DOMPurify, and Lazy Mermaid](docs/decisions/ADR-005-rich-content-pipeline-and-lazy-mermaid.md) — Placeholder-protected LaTeX + `mhchem` before `marked` GFM parsing, unified `DOMPurify` XSS boundary for HTML/MathML/SVG, dynamic-only Mermaid loading, and `jsdom` test rationale.
-- [ADR-006: Backward-Compatible Multi-Type Question Union and Nested Subject Banks](docs/decisions/ADR-006-backward-compatible-multi-type-question-schema.md) — Discriminated union (`mcq`, `multi_select`, `true_false`), zero-edit V1 compatibility, stable MCQ IDs, `TestVersion = 1 | 2`, and recursive `exercise/<subject>/*.json` banks.
-- [ADR-007: Multi-Type MOET 2025 Weighted Grading and `azota-exam-v2` Storage](docs/decisions/ADR-007-multi-type-moet-grading-and-storage-v2.md) — Discriminated `StudentAnswer`, MOET 2025 progressive Đúng/Sai scoring (`0/10/25/50/100%`), weighted 10-point normalization with V1 parity, canonical Đúng/Sai ordering, and `azota-exam-v2:<token>` validation.
-- [ADR-008: Route-Level Code Splitting and Vendor Chunking](docs/decisions/ADR-008-route-code-splitting-and-vendor-chunking.md) — Lazy `TestRunner` loading and Rollup `manualChunks` (`react-vendor`, `katex-vendor`, `rich-markdown`), cutting `#/` initial JS by `-68.9%` gzip (`199.47 kB` -> `62.02 kB`) with zero `> 500 kB` chunk warnings.
-- [ADR-009: Zen CBT UI System, Be Vietnam Pro Typography, and Decoupled Shell Focus Mode](docs/decisions/ADR-009-zen-cbt-ui-system-and-decoupled-focus-mode.md) — Solid high-contrast Light/Dark semantic tokens, global `Be Vietnam Pro` typography, decoupled `useShellFocusMode` context, on-demand `QuestionPalette` drawer, pure scorecard analytics with dark-mode print reset, and dev-only sticky publish dock.
+- **Code-split initial load (`#/`):** Initial JS is `~62.3 kB` gzipped (`index` + `react-vendor`) and initial render-blocking CSS is `6.36 kB` gzipped (`katex.min.css`, `katex-vendor`, `rich-markdown`, `TestRunner`, and `mermaid` are all lazy-loaded only when opening a test).
+- **Verified bundle isolation:** Production builds contain **0** references to `TeacherBuilder`, `/__dev/save-test`, or `exercise/**/*.json`, and `#/teacher` redirects to `#/` in production.
+- **Hardened dev & client boundaries:** `DOMPurify` XSS sanitization on all rich content, `no-referrer` meta policy, strict `localStorage` validation, loopback/CSRF/symlink-safe `POST /__dev/save-test` middleware, and `0` npm audit vulnerabilities. See [SECURITY.md](SECURITY.md) for the full security model.
 
-## Project Map
-
-- **Context, Specs & Decisions**
-  - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
-  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-009`)
-  - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
-  - `spec/SPEC-*.md` — Per-module specifications and V2/V3 delta specs
-  - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)
-- **Question Banks & Published Tests**
-  - `exercise/<subject>/*.json` — Authoritative teacher question banks (`english/`, `math/`, `chemistry/`, plus flat fallback; never bundled into production)
-  - `workspace/public/tests/` — Published static test packages (`<token>.json`) fetched dynamically at runtime
-- **Frontend Application (`workspace/`)**
-  - `dev/` — Dev-only Node middleware (`saveTestMiddleware.ts` + `saveTestMiddleware.test.ts`; never bundled into production)
-  - `src/types/` — Shared domain types (`grammar.ts`, `test.ts`)
-  - `src/utils/` — Pure validation, test loading, rich-content sanitization, lazy Mermaid rendering, grading, scorecard analytics (`scorecardAnalytics.ts`), storage, and builder utilities + colocated Vitest suites
-  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts`, `useModalDialog.ts` + colocated Vitest suites)
-  - `src/stores/` — Zustand exam state machine (`useExamStore.ts` + `.test.ts`)
-  - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`, `ProgressBar`)
-  - `src/components/rich/` — XSS-safe `<RichContent />` and lazy-loaded `<MermaidDiagram />` components
-  - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ScoreRing`, `ExamScorecard`, `ScorecardReviewItem`)
-  - `src/components/teacher/` — Dev-only builder UI (`TestMetadataForm`, `QuestionPicker`, `BankQuestionCard`)
-  - `src/pages/` — Route views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
+---
 
 ## Tech Stack
 
-- React 18, TypeScript 5 (`"strict": true`), Vite 6, Zustand 5, native `hashchange` routing (`useHashRoute`)
-- Tailwind CSS 3, Lucide React
-- KaTeX (+ `mhchem`), `marked`, `DOMPurify`, lazy-loaded `mermaid`
-- Vitest 4 (`jsdom` for DOM/XSS suites), ESLint 9
+- **Frontend:** React 18, TypeScript 5 (`strict: true`), Vite 6, Zustand 5, Tailwind CSS 3, Lucide React, native `hashchange` routing (`useHashRoute`)
+- **Rich Content:** KaTeX (+ `mhchem`), `marked` (GFM), `DOMPurify`, lazy-loaded `mermaid`
+- **Quality & CI:** Vitest 4 (`jsdom`), ESLint 9, GitHub Actions CI + GitHub Pages (`deploy.yml`)
+
+---
+
+## Project Map & Architecture Decisions
+
+| Area | Location |
+|---|---|
+| Agent & engineering rules | [.agents/AGENTS.md](.agents/AGENTS.md) |
+| Module capability map & specs | [spec/capability-map.md](spec/capability-map.md) · `spec/SPEC-*.md` |
+| Architecture Decision Records | [ADR-001](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) · [ADR-002](docs/decisions/ADR-002-dev-only-teacher-builder-and-bundle-isolation.md) · [ADR-003](docs/decisions/ADR-003-azota-exam-session-grading-and-storage.md) · [ADR-004](docs/decisions/ADR-004-native-hashchange-router.md) · [ADR-005](docs/decisions/ADR-005-rich-content-pipeline-and-lazy-mermaid.md) · [ADR-006](docs/decisions/ADR-006-backward-compatible-multi-type-question-schema.md) · [ADR-007](docs/decisions/ADR-007-multi-type-moet-grading-and-storage-v2.md) · [ADR-008](docs/decisions/ADR-008-route-code-splitting-and-vendor-chunking.md) · [ADR-009](docs/decisions/ADR-009-zen-cbt-ui-system-and-decoupled-focus-mode.md) |
+| Authoritative question banks (dev-only) | `exercise/<subject>/*.json` (`english/`, `math/`, `chemistry/`) |
+| Published static test packages | `workspace/public/tests/<token>.json` |
+| Dev-only save middleware | `workspace/dev/saveTestMiddleware.ts` |
+| Application source | `workspace/src/` (`pages/`, `components/ui/`, `components/rich/`, `components/exam/`, `components/teacher/`, `hooks/`, `stores/`, `utils/`, `types/`) |
+
+---
+
+## Contributing & License
+
+- Contributions and new subject question banks are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Release history is tracked in [CHANGELOG.md](CHANGELOG.md).
+- Licensed under the [MIT License](LICENSE).
