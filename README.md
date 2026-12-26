@@ -37,7 +37,7 @@ Run all commands from `workspace/`:
 
 ## Architecture & Decisions
 
-The platform is organized into modular capabilities documented in [spec/capability-map.md](spec/capability-map.md) (V1: `test-package`, `exam-runner`, dev-only `teacher-builder`; V2 — all implemented: `rich-content`, `test-package-v2`, `exam-runner-v2`, `teacher-builder-v2`). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
+The platform is organized into modular capabilities documented in [spec/capability-map.md](spec/capability-map.md) (V1: `test-package`, `exam-runner`, dev-only `teacher-builder`; V2: `rich-content`, `test-package-v2`, `exam-runner-v2`, `teacher-builder-v2`; V3 — Zen CBT UI Revamp, all implemented: `ui-foundation`, `exam-zen-ui`, `scorecard-ui`, `teacher-studio-ui`). Key design trade-offs and security boundaries are recorded as Architecture Decision Records:
 
 - [ADR-001: Static Link-Isolated Test Delivery on GitHub Pages](docs/decisions/ADR-001-static-link-isolated-test-delivery.md) — Hash URLs, per-token static JSON fetches, zero public catalog, SPA fallback handling, and capability-URL limits.
 - [ADR-002: Dev-Only Teacher Builder and Production Bundle Isolation](docs/decisions/ADR-002-dev-only-teacher-builder-and-bundle-isolation.md) — `import.meta.env.DEV` tree-shaking, `command === "serve"` gating, and hardened `POST /__dev/save-test` middleware.
@@ -47,14 +47,15 @@ The platform is organized into modular capabilities documented in [spec/capabili
 - [ADR-006: Backward-Compatible Multi-Type Question Union and Nested Subject Banks](docs/decisions/ADR-006-backward-compatible-multi-type-question-schema.md) — Discriminated union (`mcq`, `multi_select`, `true_false`), zero-edit V1 compatibility, stable MCQ IDs, `TestVersion = 1 | 2`, and recursive `exercise/<subject>/*.json` banks.
 - [ADR-007: Multi-Type MOET 2025 Weighted Grading and `azota-exam-v2` Storage](docs/decisions/ADR-007-multi-type-moet-grading-and-storage-v2.md) — Discriminated `StudentAnswer`, MOET 2025 progressive Đúng/Sai scoring (`0/10/25/50/100%`), weighted 10-point normalization with V1 parity, canonical Đúng/Sai ordering, and `azota-exam-v2:<token>` validation.
 - [ADR-008: Route-Level Code Splitting and Vendor Chunking](docs/decisions/ADR-008-route-code-splitting-and-vendor-chunking.md) — Lazy `TestRunner` loading and Rollup `manualChunks` (`react-vendor`, `katex-vendor`, `rich-markdown`), cutting `#/` initial JS by `-68.9%` gzip (`199.47 kB` -> `62.02 kB`) with zero `> 500 kB` chunk warnings.
+- [ADR-009: Zen CBT UI System, Be Vietnam Pro Typography, and Decoupled Shell Focus Mode](docs/decisions/ADR-009-zen-cbt-ui-system-and-decoupled-focus-mode.md) — Solid high-contrast Light/Dark semantic tokens, global `Be Vietnam Pro` typography, decoupled `useShellFocusMode` context, on-demand `QuestionPalette` drawer, pure scorecard analytics with dark-mode print reset, and dev-only sticky publish dock.
 
 ## Project Map
 
 - **Context, Specs & Decisions**
   - `.agents/AGENTS.md` — Project-wide rules, invariants, commands, and boundaries (Level 1 context)
-  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-008`)
+  - `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-009`)
   - `spec/capability-map.md` — Approved module boundaries and build order (Level 2 context)
-  - `spec/SPEC-*.md` — Per-module specifications and V2 delta specs
+  - `spec/SPEC-*.md` — Per-module specifications and V2/V3 delta specs
   - `tasks/` — Implementation plans (`plan.md`) and task checklists (`todo.md`)
 - **Question Banks & Published Tests**
   - `exercise/<subject>/*.json` — Authoritative teacher question banks (`english/`, `math/`, `chemistry/`, plus flat fallback; never bundled into production)
@@ -62,12 +63,12 @@ The platform is organized into modular capabilities documented in [spec/capabili
 - **Frontend Application (`workspace/`)**
   - `dev/` — Dev-only Node middleware (`saveTestMiddleware.ts` + `saveTestMiddleware.test.ts`; never bundled into production)
   - `src/types/` — Shared domain types (`grammar.ts`, `test.ts`)
-  - `src/utils/` — Pure validation, test loading, rich-content sanitization, lazy Mermaid rendering, grading, storage, and builder utilities + colocated Vitest suites
-  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts` + colocated Vitest suites)
+  - `src/utils/` — Pure validation, test loading, rich-content sanitization, lazy Mermaid rendering, grading, scorecard analytics (`scorecardAnalytics.ts`), storage, and builder utilities + colocated Vitest suites
+  - `src/hooks/` — Reusable hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts` + colocated Vitest suites)
   - `src/stores/` — Zustand exam state machine (`useExamStore.ts` + `.test.ts`)
-  - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`)
+  - `src/components/ui/` — Shared UI primitives (`Button`, `Card`, `Pill`, `ProgressBar`)
   - `src/components/rich/` — XSS-safe `<RichContent />` and lazy-loaded `<MermaidDiagram />` components
-  - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`, `ScorecardReviewItem`)
+  - `src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ScoreRing`, `ExamScorecard`, `ScorecardReviewItem`)
   - `src/components/teacher/` — Dev-only builder UI (`TestMetadataForm`, `QuestionPicker`, `BankQuestionCard`)
   - `src/pages/` — Route views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 

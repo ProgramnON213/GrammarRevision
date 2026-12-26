@@ -1,63 +1,72 @@
-# Implementation Plan: `teacher-builder-v2` (Multi-Subject Filtering, Rich Preview & Vietnamese Teacher Builder)
+# Implementation Plan: V3 Zen CBT UI Revamp (`exam-zen-ui`, `scorecard-ui`, `teacher-studio-ui`)
 
-Source spec: `spec/SPEC-teacher-builder-v2.md` (delta on `spec/SPEC-teacher-builder.md`)
+Source specs: `spec/SPEC-exam-zen-ui.md`, `spec/SPEC-scorecard-ui.md`, `spec/SPEC-teacher-studio-ui.md` (building on implemented `spec/SPEC-ui-foundation.md`)
 
 ## Overview
 
-Upgrade the dev-only local Teacher Test Builder (`#/teacher`, strictly gated behind `import.meta.env.DEV`) to support nested multi-subject question banks (`exercise/<subject>/*.json`), automatic subject inference, V2 `TestDefinition` emission (`version: 2`, optional `subject`, mixed `mcq`/`multi_select`/`true_false` questions), 5 cascading filters (`Môn học`, `Dạng câu hỏi`, `Chủ đề`, `Chủ đề con`, `Tìm kiếm`), live `<RichContent />` previews with expandable details, live total-points & question-type summaries, and 100% Vietnamese UI — while preserving zero production bundle leakage.
+Complete the V3 **Zen CBT Focus Mode** UI revamp across the three independent downstream modules (`exam-zen-ui`, `scorecard-ui`, `teacher-studio-ui`) on top of the implemented `ui-foundation` tokens, **Be Vietnam Pro** typography, primitives (`Button`, `Card`, `Pill`, `ProgressBar`), and `useShellFocusMode` hook—while keeping all JSON schemas, MOET 2025 grading, `localStorage` V2 persistence, `ExamScorecard` props, and dev-only `TeacherBuilder` bundle isolation strictly intact.
 
 ## Architecture Decisions
 
-- **Pure testable bank builder (`buildTeacherBankFromEntries`):** Extract entry parsing, `inferSubjectFromPath()` propagation, issue collection, and deterministic `QuestionId` deduplication into a pure helper in `teacherBank.ts` so it is directly unit-testable without mocking Vite's `import.meta.glob`.
-- **V2 test assembly with single validation truth:** Update `buildValidatedTestDefinition()` in `teacherBuilder.ts` to emit `version: 2` and optional trimmed `subject`, still validating every output through `parseTestDefinition()`. Add `summarizeSelectedQuestions()` for consistent points (`roundPoints`) and type-count calculations across `QuestionPicker` and `TeacherBuilder`.
-- **Focused, WCAG-compliant `BankQuestionCard`:** Separate individual bank question rendering into `workspace/src/components/teacher/BankQuestionCard.tsx` using a non-interactive card container with sibling `"Thêm"` / `"Đã thêm"` and `"Xem chi tiết"` / `"Thu gọn"` buttons (zero nested buttons), live `<RichContent />` rendering, and `INITIAL_VISIBLE_COUNT = 30` so browsing large banks stays responsive.
-- **Unchanged hardened dev save middleware:** `workspace/dev/saveTestMiddleware.ts` already delegates to `parseTestDefinition()`, so adding a V2 multi-type test case to `saveTestMiddleware.test.ts` proves end-to-end V2 save compatibility without weakening CSRF/path-confinement protections.
-- **Strict production isolation:** Keep all `TeacherBuilder` and `teacherBank` references behind `import.meta.env.DEV` + lazy import in `App.tsx`, and verify zero leakage in `workspace/dist/assets/*.js`.
+- **Strictly disjoint per-module file ownership:** Because `exam-zen-ui`, `scorecard-ui`, and `teacher-studio-ui` all depend only on `ui-foundation` and never edit `useExamStore.ts`, `examSession.ts`, `types/*`, `index.css`, `AppShell.tsx`, `App.tsx`, or `components/ui/*`, all three modules can be implemented and unit-tested cleanly in parallel.
+- **Backward-compatible `ExamScorecard` boundary:** `TestRunner.tsx` (`exam-zen-ui`) continues invoking `<ExamScorecard result={result} settings={test.settings} onRetake={retakeExam} />` without any prop changes.
+- **Pure diagnostic analytics in `scorecardAnalytics.ts`:** Topic/subject accuracy breakdown bars and performance badges are derived purely from `ExamResult.items` and `ExamResult.scoreOutOf10` with zero schema or grading changes.
+- **Accessible on-demand `QuestionPalette` modal drawer:** During `phase === "taking"`, `TestRunner` activates `useShellFocusMode(true)`, wraps the view in `flex min-h-screen flex-col` with `flex-1` on the main question area (keeping the sticky dock pinned on short viewports), and provides a sticky bottom dock (`← Trước` | `Câu X/N · Danh sách` | `Tiếp →`) that toggles `QuestionPalette` as a `role="dialog"` `aria-modal="true"` drawer with `Escape`-to-close, `jsdom`-safe focus trapping (`!el.hasAttribute("disabled")` / `aria-hidden !== "true"` — no `offsetParent`), guarded focus restoration (`document.contains`), tile-click auto-close, `aria-current="step"`, and background shortcut suppression while open.
+- **Exclusive Sticky Publish Dock in `TeacherBuilder`:** Step 3 retains only the readiness checklist and shareable link card (`Sao chép liên kết`), while publish buttons and save status live exclusively in the sticky bottom publish dock.
+- **Zero production bundle leakage:** `TeacherBuilder` remains isolated behind `import.meta.env.DEV ? lazy(() => import("@/pages/TeacherBuilder")) : null` in `App.tsx` and is never imported by any student exam file.
 
 ## Dependency Graph
 
 ```text
-Task 1: teacherBank.ts + teacherBank.test.ts (inferSubjectFromPath propagation)
+[Completed] ui-foundation (tokens, Be Vietnam Pro, primitives, AppShell focus mode)
     │
-    ▼
-Task 2: teacherBuilder.ts + teacherBuilder.test.ts + saveTestMiddleware.test.ts
-        (version: 2, subject, summarizeSelectedQuestions, V2 save test)
+    ├──► Milestone 1: exam-zen-ui (AccessGate, ExamIntro, ExamTimer, QuestionAnswerInput, QuestionPalette, SubmitConfirmDialog, TestRunner)
     │
-    ├──► Task 3: TestMetadataForm.tsx + BankQuestionCard.tsx (VI + subject + RichContent preview)
-    │         │
-    │         ▼
-    └──► Task 4: QuestionPicker.tsx + TeacherBuilder.tsx (5 cascading filters + VI builder flow)
+    ├──► Milestone 2: scorecard-ui (scorecardAnalytics, ScoreRing, ExamScorecard, ScorecardReviewItem)
+    │
+    └──► Milestone 3: teacher-studio-ui (TestMetadataForm, BankQuestionCard, QuestionPicker, TeacherBuilder)
               │
               ▼
-         Task 5: Full verification (test, check, lint, build + zero-leak audit + dev browser walkthrough)
+         Final Integration, Production Bundle Audit, Live Browser Verification & Spec Sync
 ```
 
 ## Task List
 
-See `tasks/todo.md` for full acceptance criteria, verification commands, and file scopes.
+See `tasks/todo.md` for detailed acceptance criteria, verification commands, and disjoint file scopes.
 
-### Phase 1: Pure Bank Loader & V2 Builder Utilities (TDD)
-- [x] Task 1: Upgrade `teacherBank.ts` to propagate `inferSubjectFromPath()` and add unit tests (`teacherBank.ts`, `teacherBank.test.ts`)
-- [x] Task 2: Upgrade `teacherBuilder.ts` to emit `version: 2`, support `subject`, export `summarizeSelectedQuestions()`, and expand `teacherBuilder.test.ts` + `saveTestMiddleware.test.ts`
+### Completed Prerequisite
+- [x] `ui-foundation` implemented (`spec/SPEC-ui-foundation.md`)
 
-### Checkpoint: Pure Builder Engine Green
-- [x] Focused unit tests pass: `npm run test -- teacherBank teacherBuilder saveTestMiddleware`
+### Milestone 1: `exam-zen-ui` (Student Exam Zen CBT Flow)
+- [x] Task 1.1: Revamp `AccessGate` and `ExamIntro` with Zen surfaces and 2x2 / 4-col stat grid + TDD (`AccessGate.test.tsx`, `ExamIntro.test.tsx`)
+- [x] Task 1.2: Revamp `QuestionAnswerInput` with accented MCQ/Multi-Select keycaps & Emerald/Rose *Đúng/Sai* toggles + TDD (`QuestionAnswerInput.test.tsx`)
+- [x] Task 1.3: Revamp `QuestionPalette` (accessible modal drawer), `ExamTimer`, and `SubmitConfirmDialog` (Tab trap & focus return) + TDD (`QuestionPalette.test.tsx`, `SubmitConfirmDialog.test.tsx`)
+- [x] Task 1.4: Revamp `TestRunner` with `useShellFocusMode(true)`, unified sticky top bar + `ProgressBar`, centered `max-w-3xl` focus, sticky bottom dock, and shortcut gating + TDD (`TestRunner.test.tsx`)
 
-### Phase 2: Vietnamese Teacher UI & Live `<RichContent />` Preview
-- [x] Task 3: Upgrade `TestMetadataForm.tsx` (Vietnamese + optional `subject` with datalist) and create `BankQuestionCard.tsx` (live `<RichContent />` + expandable detail view)
-- [x] Task 4: Upgrade `QuestionPicker.tsx` (5 cascading filters + points/type summary) and `TeacherBuilder.tsx` (Vietnamese UI + subject state + V2 save/preview)
+### Milestone 2: `scorecard-ui` (Visual Score Diagnostics & Review)
+- [x] Task 2.1: Implement pure `scorecardAnalytics.ts` (performance tiers, topic/subject grouping, SVG ring metrics) + TDD (`scorecardAnalytics.test.ts`)
+- [x] Task 2.2: Implement `ScoreRing` and revamp `ScorecardReviewItem` with color-coded Zen semantic cards + TDD (`ScorecardReviewItem.test.tsx`)
+- [x] Task 2.3: Revamp `ExamScorecard` with `ScoreRing`, topic breakdown bars, semantic review tabs, copy/print/retake parity, and Dark-Mode `@media print` readability (`index.css` token resets + `print:` overrides) + TDD (`ExamScorecard.test.tsx`)
 
-### Checkpoint: Full Suite, Build Isolation & Dev Walkthrough
-- [x] Task 5: Run `npm run test`, `npm run check`, `npm run lint`, `npm run build`, audit `workspace/dist/assets/*.js` for zero leaks & lazy Mermaid, and run live dev browser walkthrough (`#/teacher` -> compose -> save -> instant preview `#/t/<token>` -> cleanup)
+### Milestone 3: `teacher-studio-ui` (Dev-Only Teacher Studio & Sticky Publish Dock)
+- [x] Task 3.1: Revamp `TestMetadataForm` and `BankQuestionCard` with Zen tokens and dark-mode select/input contrast + TDD (`TestMetadataForm.test.tsx`, `BankQuestionCard.test.tsx`)
+- [x] Task 3.2: Revamp `QuestionPicker` with Zen cascading filters, bulk bar, and accessible ordered list controls + TDD (`QuestionPicker.test.tsx`)
+- [x] Task 3.3: Revamp `TeacherBuilder` with sticky bottom publish dock (count, points, readiness pill, `Tải JSON`, `Lưu vào public/tests/`, `Mở xem trước`) + TDD (`TeacherBuilder.test.tsx`)
+
+### Final Verification & Sync
+- [x] Task 4.1: Full Gate 1 + Gate 2 pass (`npm run test`, `npm run check`, `npm run lint`, `npm run build`) + `workspace/dist/assets/` bundle isolation audit
+- [x] Task 4.2: Live browser verification (Desktop + Mobile, Light + Dark) across `#/`, `#/t/<token>`, and `#/teacher`
+- [x] Task 4.3: Update `spec/capability-map.md`, `spec/SPEC-*.md` statuses to `implemented`, and sync `tasks/plan.md` & `tasks/todo.md`
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Rendering `<RichContent />` across 60+ cards at once causes sluggish typing in search filter | Medium | Reduce `INITIAL_VISIBLE_COUNT` to 30 (with `"Hiển thị tất cả"` button), memoize filtered list, and keep `<RichContent />` detail view collapsed until `"Xem chi tiết"` is clicked |
-| Nested `<button>` inside `<button>` when adding `"Xem chi tiết"` on selectable bank cards | Medium (invalid HTML / a11y bug) | Make `BankQuestionCard` an `<article>` container with explicit sibling `"Thêm"` and `"Xem chi tiết"` buttons |
-| `TeacherBuilder` or `teacherBank` accidentally imported outside `import.meta.env.DEV` | High (leaks `exercise/` into production) | Verify `App.tsx` lazy guard stays untouched and run the automated `workspace/dist/assets/*.js` leak scan after `npm run build` |
-| Temporary test file created during live dev browser save check left behind in `workspace/public/tests/` | Low | Clean up the temporary test JSON immediately after browser preview verification and verify via `git status` |
+| Keyboard shortcuts (`1`–`9`, `F`, `ArrowLeft`/`ArrowRight`) firing while `QuestionPalette` drawer is open or while typing | Medium | Gate shortcuts on `!showSubmitDialog && !showPaletteDrawer` plus modifier & `INPUT`/`TEXTAREA`/`SELECT`/`isContentEditable` checks in `TestRunner.tsx` |
+| `useShellFocusMode(true)` remaining active when transitioning from `taking` to `submitted` | High | Pass `loadStatus === "ready" && phase === "taking" && Boolean(test)` to `useShellFocusMode` and test transition explicitly in `TestRunner.test.tsx` |
+| Topic breakdown division-by-zero or messy multi-subject labels | Medium | Guard `maxPoints <= 0` in `scorecardAnalytics.ts`, clamp percentages to `0..100`, and only prefix `subject` when multiple subjects or a distinct item subject exist |
+| Sticky bottom publish dock overlapping Step 3 card controls on short viewports | Low | Add `pb-28` bottom padding on `TeacherBuilder` outer container and verify in both Desktop and Mobile viewports |
+| Accidental production bundle leakage of `TeacherBuilder` or `exercise/**/*.json` | Critical | Keep `TeacherBuilder` strictly behind `import.meta.env.DEV` + `lazy()` in `App.tsx` and audit `workspace/dist/assets/*.js` after `npm run build` |
 
 ## Open Questions
 

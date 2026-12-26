@@ -35,18 +35,18 @@ Run all commands from `workspace/`:
 ## Project Structure
 
 - `spec/` — Approved capability map and per-module specifications (`SPEC-<module>.md`)
-- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-008`)
+- `docs/decisions/` — Architecture Decision Records (`ADR-001`–`ADR-009`)
 - `tasks/` — Technical implementation plans (`plan.md`) and task checklists (`todo.md`)
 - `exercise/` — Authoritative multi-subject teacher question bank JSON files (`exercise/<subject>/*.json`, plus flat fallback; never bundled into production)
 - `workspace/public/tests/` — Published static test packages (`<token>.json`), fetched on demand at runtime
 - `workspace/dev/` — Dev-only Node middleware helpers (`saveTestMiddleware.ts` + tests; never bundled into production)
 - `workspace/src/types/` — Shared TypeScript domain contracts (`grammar.ts`, `test.ts`)
-- `workspace/src/utils/` — Pure parsing, validation, loading, rich-content sanitization (`richContent.ts`, `mermaidRenderer.ts`), grading, and storage utilities (with colocated `*.test.ts`)
-- `workspace/src/hooks/` — Reusable React hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`)
+- `workspace/src/utils/` — Pure parsing, validation, loading, rich-content sanitization (`richContent.ts`, `mermaidRenderer.ts`), grading, scorecard analytics (`scorecardAnalytics.ts`), and storage utilities (with colocated `*.test.ts`)
+- `workspace/src/hooks/` — Reusable React hooks (`useHashRoute.ts`, `useTheme.ts`, `useCopyFeedback.ts`, `useShellFocusMode.ts`)
 - `workspace/src/stores/` — Zustand state stores (selective selectors only)
-- `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`)
+- `workspace/src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `Pill`, `ProgressBar`)
 - `workspace/src/components/rich/` — XSS-safe rich content & lazy Mermaid diagram renderers (`RichContent.tsx`, `MermaidDiagram.tsx`)
-- `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ExamScorecard`, `ScorecardReviewItem`)
+- `workspace/src/components/exam/` — Student exam UI (`ExamIntro`, `ExamTimer`, `QuestionAnswerInput`, `QuestionPalette`, `SubmitConfirmDialog`, `ScoreRing`, `ExamScorecard`, `ScorecardReviewItem`)
 - `workspace/src/components/teacher/` — Dev-only teacher builder components (`TestMetadataForm`, `QuestionPicker`, `BankQuestionCard`)
 - `workspace/src/pages/` — Route-level views (`AccessGate`, `TestRunner`, dev-only `TeacherBuilder`)
 
@@ -77,7 +77,7 @@ Run all commands from `workspace/`:
 - TypeScript runs with `"strict": true` (`workspace/tsconfig.json`).
 - Functional React components with hooks; colocate tests next to source (`foo.ts` -> `foo.test.ts`).
 - Reuse canonical helpers from `workspace/src/utils/questionValidation.ts` (`isPlainObject`, `getQuestionTypeLabel`, `getQuestionPoints`, `buildQuestionId`) instead of duplicating local switch blocks or guards.
-- Use `cn()` from `@/lib/utils` for conditional Tailwind classes and CSS custom properties (`--paper`, `--ink`, `--card`, `--border`, `--accent`, `--accent-2`).
+- Use `cn()` from `@/lib/utils` for conditional Tailwind classes, `Be Vietnam Pro` typography (no legacy `Fraunces`/`IBM Plex`), and Zen CBT CSS custom properties (`--paper`, `--card`, `--subtle`, `--ink`, `--muted`, `--border`, `--accent`, `--accent-fg`, `--accent-soft`, `--accent-border`, `--focus-ring`, `--ok*`, `--bad*`, `--warn*`).
 - Treat URL params, fetched test JSON, and `localStorage` values as untrusted: wrap every `localStorage` read/write in `try/catch` and validate shapes before using them in state or DOM classes.
 - Keep `workspace/dev/saveTestMiddleware.ts` strictly dev-only (`command === "serve"` in `vite.config.ts`) and enforce same-origin localhost checks, `application/json` content-type, schema validation, and symlink-safe path confinement inside `workspace/public/tests/`.
 - Use selective Zustand selectors in components to prevent unnecessary re-renders:
