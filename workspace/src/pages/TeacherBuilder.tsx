@@ -45,6 +45,19 @@ function loadInitialBaseUrl(): string {
   }
 }
 
+function getReadinessLabel(flags: {
+  validationOk: boolean;
+  titleValid: boolean;
+  tokenValid: boolean;
+  hasQuestions: boolean;
+}): string {
+  if (flags.validationOk) return "Sẵn sàng xuất bản";
+  if (!flags.titleValid) return "Thiếu tên đề thi";
+  if (!flags.tokenValid) return "Mã đề chưa hợp lệ";
+  if (!flags.hasQuestions) return "Cần chọn ít nhất 1 câu";
+  return "Kiểm tra lại thông tin đề";
+}
+
 type SaveStatus =
   | { state: "idle" }
   | { state: "saving" }
@@ -247,15 +260,12 @@ export default function TeacherBuilder() {
   const savedForCurrentToken =
     saveStatus.state === "saved" && saveStatus.token === trimmedToken;
 
-  const readinessLabel = validation.ok
-    ? "Sẵn sàng xuất bản"
-    : !titleValid
-      ? "Thiếu tên đề thi"
-      : !tokenValid
-        ? "Mã đề chưa hợp lệ"
-        : !hasQuestions
-          ? "Cần chọn ít nhất 1 câu"
-          : "Kiểm tra lại thông tin đề";
+  const readinessLabel = getReadinessLabel({
+    validationOk: validation.ok,
+    titleValid,
+    tokenValid,
+    hasQuestions,
+  });
 
   return (
     <div className="space-y-6 pb-28">

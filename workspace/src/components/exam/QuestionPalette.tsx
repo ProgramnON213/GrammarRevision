@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { Flag, X } from "lucide-react";
 import type { Question, QuestionId } from "@/types/grammar";
 import {
@@ -6,6 +6,7 @@ import {
   getTrueFalseAnsweredCount,
   type StudentAnswer,
 } from "@/utils/examSession";
+import { useModalDialog } from "@/hooks/useModalDialog";
 import { cn } from "@/lib/utils";
 import Card from "@/components/ui/Card";
 
@@ -21,80 +22,34 @@ export type QuestionPaletteProps = {
   returnFocusRef?: RefObject<HTMLButtonElement | null>;
 };
 
-const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
 export default function QuestionPalette({
+  isOpen,
+  ...props
+}: QuestionPaletteProps) {
+  if (isOpen === false) return null;
+  return <QuestionPaletteDialog {...props} />;
+}
+
+function QuestionPaletteDialog({
   questionOrder,
   questionMap,
   currentIndex,
   answers,
   flaggedIds,
   onSelectQuestion,
-  isOpen,
   onClose,
   returnFocusRef,
-}: QuestionPaletteProps) {
+}: Omit<QuestionPaletteProps, "isOpen">) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
-  const isVisible = isOpen !== false;
-
-  useEffect(() => {
-    if (!isVisible) return;
-
-    const focusTarget = closeButtonRef.current ?? dialogRef.current;
-    focusTarget?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && onCloseRef.current) {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-
-      if (event.key === "Tab" && onCloseRef.current && dialogRef.current) {
-        const focusables = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        ).filter(
-          (el) =>
-            !el.hasAttribute("disabled") &&
-            el.getAttribute("aria-hidden") !== "true" &&
-            el.tabIndex >= 0
-        );
-
-        if (focusables.length === 0) {
-          event.preventDefault();
-          return;
-        }
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const activeEl = document.activeElement;
-
-        if (event.shiftKey) {
-          if (activeEl === first || !dialogRef.current.contains(activeEl)) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (activeEl === last || !dialogRef.current.contains(activeEl)) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    const triggerRef = returnFocusRef;
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      if (triggerRef?.current && document.contains(triggerRef.current)) {
-        triggerRef.current.focus();
-      }
-    };
-  }, [isVisible, returnFocusRef]);
+  useModalDialog({
+    isOpen: true,
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef,
+    onClose,
+  });
 
   const flaggedSet = useMemo(() => new Set(flaggedIds), [flaggedIds]);
 
@@ -110,8 +65,6 @@ export default function QuestionPalette({
     });
     return { entries: computed, completedCount: completed, hasTrueFalse: tfPresent };
   }, [questionOrder, questionMap, answers]);
-
-  if (!isVisible) return null;
 
   return (
     <div

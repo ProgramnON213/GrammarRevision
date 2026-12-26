@@ -27,6 +27,74 @@ type QuestionAnswerInputProps = {
   onSetTrueFalse: (statementId: string, value: boolean) => void;
 };
 
+type ChoiceOptionButtonProps = {
+  role: "radio" | "checkbox";
+  option: string;
+  index: number;
+  isSelected: boolean;
+  showCheckbox?: boolean;
+  onClick: () => void;
+};
+
+function ChoiceOptionButton({
+  role,
+  option,
+  index,
+  isSelected,
+  showCheckbox = false,
+  onClick,
+}: ChoiceOptionButtonProps) {
+  const badge = OPTION_LABELS[index] ?? String(index + 1);
+
+  return (
+    <button
+      type="button"
+      role={role}
+      aria-checked={isSelected}
+      onClick={onClick}
+      className={cn(
+        OPTION_BUTTON_BASE,
+        isSelected ? OPTION_BUTTON_SELECTED : OPTION_BUTTON_IDLE
+      )}
+    >
+      {showCheckbox && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors",
+            isSelected
+              ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[color:var(--accent-fg)]"
+              : "border-[color:var(--muted)] bg-transparent"
+          )}
+        >
+          {isSelected && <Check size={13} strokeWidth={3} />}
+        </span>
+      )}
+      <span
+        className={cn(
+          OPTION_BADGE_BASE,
+          isSelected ? OPTION_BADGE_SELECTED : OPTION_BADGE_IDLE
+        )}
+      >
+        {badge}
+      </span>
+      <RichContent
+        content={option}
+        inline
+        className="min-w-0 flex-1 font-medium leading-snug text-current"
+      />
+      {index < 9 && (
+        <kbd
+          aria-hidden="true"
+          className="hidden sm:inline-flex items-center justify-center rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[color:var(--muted)]"
+        >
+          {index + 1}
+        </kbd>
+      )}
+    </button>
+  );
+}
+
 export default function QuestionAnswerInput({
   questionId,
   questionNumber,
@@ -46,46 +114,16 @@ export default function QuestionAnswerInput({
         aria-label={`Các phương án cho câu ${questionNumber}`}
         className="mt-5 space-y-2.5"
       >
-        {options.map((option, optIdx) => {
-          const isSelected = selected === option;
-          const badge = OPTION_LABELS[optIdx] ?? String(optIdx + 1);
-
-          return (
-            <button
-              key={`${questionId}-${optIdx}`}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              onClick={() => onSelectMcq(option)}
-              className={cn(
-                OPTION_BUTTON_BASE,
-                isSelected ? OPTION_BUTTON_SELECTED : OPTION_BUTTON_IDLE
-              )}
-            >
-              <span
-                className={cn(
-                  OPTION_BADGE_BASE,
-                  isSelected ? OPTION_BADGE_SELECTED : OPTION_BADGE_IDLE
-                )}
-              >
-                {badge}
-              </span>
-              <RichContent
-                content={option}
-                inline
-                className="min-w-0 flex-1 font-medium leading-snug text-current"
-              />
-              {optIdx < 9 && (
-                <kbd
-                  aria-hidden="true"
-                  className="hidden sm:inline-flex items-center justify-center rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[color:var(--muted)]"
-                >
-                  {optIdx + 1}
-                </kbd>
-              )}
-            </button>
-          );
-        })}
+        {options.map((option, optIdx) => (
+          <ChoiceOptionButton
+            key={`${questionId}-${optIdx}`}
+            role="radio"
+            option={option}
+            index={optIdx}
+            isSelected={selected === option}
+            onClick={() => onSelectMcq(option)}
+          />
+        ))}
       </div>
     );
   }
@@ -110,57 +148,17 @@ export default function QuestionAnswerInput({
           aria-label={`Chọn nhiều đáp án cho câu ${questionNumber}`}
           className="space-y-2.5"
         >
-          {options.map((option, optIdx) => {
-            const isSelected = selectedSet.has(option);
-            const badge = OPTION_LABELS[optIdx] ?? String(optIdx + 1);
-
-            return (
-              <button
-                key={`${questionId}-${optIdx}`}
-                type="button"
-                role="checkbox"
-                aria-checked={isSelected}
-                onClick={() => onToggleMultiSelect(option)}
-                className={cn(
-                  OPTION_BUTTON_BASE,
-                  isSelected ? OPTION_BUTTON_SELECTED : OPTION_BUTTON_IDLE
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors",
-                    isSelected
-                      ? "border-[color:var(--accent)] bg-[color:var(--accent)] text-[color:var(--accent-fg)]"
-                      : "border-[color:var(--muted)] bg-transparent"
-                  )}
-                >
-                  {isSelected && <Check size={13} strokeWidth={3} />}
-                </span>
-                <span
-                  className={cn(
-                    OPTION_BADGE_BASE,
-                    isSelected ? OPTION_BADGE_SELECTED : OPTION_BADGE_IDLE
-                  )}
-                >
-                  {badge}
-                </span>
-                <RichContent
-                  content={option}
-                  inline
-                  className="min-w-0 flex-1 font-medium leading-snug text-current"
-                />
-                {optIdx < 9 && (
-                  <kbd
-                    aria-hidden="true"
-                    className="hidden sm:inline-flex items-center justify-center rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[color:var(--muted)]"
-                  >
-                    {optIdx + 1}
-                  </kbd>
-                )}
-              </button>
-            );
-          })}
+          {options.map((option, optIdx) => (
+            <ChoiceOptionButton
+              key={`${questionId}-${optIdx}`}
+              role="checkbox"
+              option={option}
+              index={optIdx}
+              isSelected={selectedSet.has(option)}
+              showCheckbox
+              onClick={() => onToggleMultiSelect(option)}
+            />
+          ))}
         </div>
       </div>
     );

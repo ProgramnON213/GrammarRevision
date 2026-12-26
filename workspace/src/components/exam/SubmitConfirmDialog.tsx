@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useModalDialog } from "@/hooks/useModalDialog";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 
@@ -13,9 +14,6 @@ type SubmitConfirmDialogProps = {
   onConfirm: () => void;
 };
 
-const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
 export default function SubmitConfirmDialog({
   isOpen,
   totalQuestions,
@@ -26,65 +24,12 @@ export default function SubmitConfirmDialog({
   onConfirm,
 }: SubmitConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
-  const onCancelRef = useRef(onCancel);
-  onCancelRef.current = onCancel;
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancelRef.current();
-        return;
-      }
-
-      if (event.key === "Tab" && dialogRef.current) {
-        const focusables = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        ).filter(
-          (el) =>
-            !el.hasAttribute("disabled") &&
-            el.getAttribute("aria-hidden") !== "true" &&
-            el.tabIndex >= 0
-        );
-
-        if (focusables.length === 0) {
-          event.preventDefault();
-          return;
-        }
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const activeEl = document.activeElement;
-
-        if (event.shiftKey) {
-          if (activeEl === first || !dialogRef.current.contains(activeEl)) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (activeEl === last || !dialogRef.current.contains(activeEl)) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (prev && document.contains(prev)) {
-        prev.focus();
-      }
-    };
-  }, [isOpen]);
+  useModalDialog({
+    isOpen,
+    dialogRef,
+    onClose: onCancel,
+  });
 
   if (!isOpen) return null;
 
