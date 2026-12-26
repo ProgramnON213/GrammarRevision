@@ -13,14 +13,13 @@ import type { TestSettings } from "@/types/test";
 import {
   formatDuration,
   formatPoints,
-  formatScoreOutOf10,
   formatSummaryText,
   type ExamResult,
 } from "@/utils/examSession";
 import {
   computeTopicBreakdowns,
+  formatClampedScoreOutOf10,
   getPerformanceBadge,
-  getScoreRingMetrics,
 } from "@/utils/scorecardAnalytics";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { cn } from "@/lib/utils";
@@ -52,8 +51,8 @@ export default function ExamScorecard({
     [result.scoreOutOf10]
   );
 
-  const clampedScore = useMemo(
-    () => getScoreRingMetrics(result.scoreOutOf10).clampedScore,
+  const displayScore = useMemo(
+    () => formatClampedScoreOutOf10(result.scoreOutOf10),
     [result.scoreOutOf10]
   );
 
@@ -124,7 +123,7 @@ export default function ExamScorecard({
                 Điểm thang 10
               </div>
               <div className="font-mono text-xl font-bold tabular-nums text-[color:var(--ink)] print:text-[#141210]">
-                {formatScoreOutOf10(clampedScore)}{" "}
+                {displayScore}{" "}
                 <span className="text-sm font-medium text-[color:var(--muted)] print:text-zinc-600">
                   / 10 điểm
                 </span>
@@ -183,12 +182,11 @@ export default function ExamScorecard({
                     <ProgressBar
                       value={topic.accuracyPercent}
                       max={100}
-                      tone={topic.tone === "bad" ? "warn" : topic.tone}
+                      tone={topic.tone}
                       label={`${topic.label}: ${topic.accuracyPercent}%`}
                       className={cn(
                         "h-1.5 rounded-full bg-[color:var(--border)] print:bg-zinc-200",
-                        topic.tone === "accent" && "[&>div]:print:!bg-[#18181b]",
-                        topic.tone === "bad" && "[&>div]:!bg-[color:var(--bad-solid)]"
+                        topic.tone === "accent" && "[&>div]:print:!bg-[#18181b]"
                       )}
                     />
                   </div>

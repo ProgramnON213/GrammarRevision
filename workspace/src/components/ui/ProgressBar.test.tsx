@@ -35,7 +35,7 @@ describe("ProgressBar", () => {
     expect(html).not.toContain("NaN");
   });
 
-  it("applies semantic tone fills (ok, accent, warn)", () => {
+  it("applies semantic tone fills (ok, accent, warn, bad)", () => {
     const okHtml = renderToStaticMarkup(<ProgressBar value={1} max={2} tone="ok" />);
     expect(okHtml).toContain("var(--ok-solid)");
 
@@ -44,5 +44,8 @@ describe("ProgressBar", () => {
 
     const warnHtml = renderToStaticMarkup(<ProgressBar value={1} max={2} tone="warn" />);
     expect(warnHtml).toContain("var(--warn-solid)");
+
+    const badHtml = renderToStaticMarkup(<ProgressBar value={1} max={2} tone="bad" />);
+    expect(badHtml).toContain("var(--bad-solid)");
   });
 });

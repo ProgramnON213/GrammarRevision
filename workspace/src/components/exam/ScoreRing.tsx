@@ -1,5 +1,8 @@
-import { formatScoreOutOf10 } from "@/utils/examSession";
-import { getScoreRingMetrics, type SemanticTone } from "@/utils/scorecardAnalytics";
+import {
+  formatClampedScoreOutOf10,
+  getScoreRingMetrics,
+  type SemanticTone,
+} from "@/utils/scorecardAnalytics";
 import { cn } from "@/lib/utils";
 
 export type ScoreRingProps = {
@@ -16,9 +19,7 @@ const RING_STROKE_CLASS: Record<SemanticTone, string> = {
 
 export default function ScoreRing({ scoreOutOf10, className }: ScoreRingProps) {
   const metrics = getScoreRingMetrics(scoreOutOf10);
-  const displayScore = formatScoreOutOf10(
-    Math.round(metrics.clampedScore * 100) / 100
-  );
+  const displayScore = formatClampedScoreOutOf10(scoreOutOf10);
 
   return (
     <svg

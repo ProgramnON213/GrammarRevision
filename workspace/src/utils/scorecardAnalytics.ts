@@ -1,4 +1,4 @@
-import { roundPoints, type GradedQuestion } from "@/utils/examSession";
+import { formatScoreOutOf10, roundPoints, type GradedQuestion } from "@/utils/examSession";
 
 export type SemanticTone = "ok" | "accent" | "warn" | "bad";
 
@@ -38,6 +38,12 @@ export type ScoreRingMetrics = {
 function clampScoreOutOf10(scoreOutOf10: number): number {
   if (!Number.isFinite(scoreOutOf10)) return 0;
   return Math.min(10, Math.max(0, scoreOutOf10));
+}
+
+export function formatClampedScoreOutOf10(scoreOutOf10: number): string {
+  const clamped = clampScoreOutOf10(scoreOutOf10);
+  const rounded = Math.round(clamped * 100) / 100;
+  return formatScoreOutOf10(rounded);
 }
 
 function getAccuracyTone(accuracyPercent: number): SemanticTone {

@@ -323,5 +323,17 @@ describe("ExamScorecard", () => {
       "Điểm 0.0 trên 10"
     );
     expect(container.textContent).toContain("0.0 / 10 điểm");
+
+    const repeatingResult = makeResult({ scoreOutOf10: 8.333333 });
+    await act(async () => {
+      root.render(
+        <ExamScorecard result={repeatingResult} settings={defaultSettings} onRetake={vi.fn()} />
+      );
+    });
+
+    expect(container.querySelector('svg[role="img"]')?.getAttribute("aria-label")).toBe(
+      "Điểm 8.33 trên 10"
+    );
+    expect(container.textContent).toContain("8.33 / 10 điểm");
   });
 });

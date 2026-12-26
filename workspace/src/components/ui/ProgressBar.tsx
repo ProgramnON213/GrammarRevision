@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export type ProgressBarTone = "ok" | "accent" | "warn";
+export type ProgressBarTone = "ok" | "accent" | "warn" | "bad";
 
 export type ProgressBarProps = {
   value: number;
@@ -14,6 +14,7 @@ const TONE_FILL: Record<ProgressBarTone, string> = {
   ok: "var(--ok-solid)",
   accent: "var(--accent)",
   warn: "var(--warn-solid)",
+  bad: "var(--bad-solid)",
 };
 
 export default function ProgressBar({

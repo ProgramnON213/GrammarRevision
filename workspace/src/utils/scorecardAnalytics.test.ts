@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GradedQuestion } from "@/utils/examSession";
 import {
   computeTopicBreakdowns,
+  formatClampedScoreOutOf10,
   getPerformanceBadge,
   getScoreRingMetrics,
 } from "./scorecardAnalytics";
@@ -280,5 +281,15 @@ describe("getScoreRingMetrics", () => {
       dashOffset: 0,
       tone: "ok",
     });
+  });
+});
+
+describe("formatClampedScoreOutOf10", () => {
+  it("clamps and rounds to 2 decimals consistently for ring and summary display", () => {
+    expect(formatClampedScoreOutOf10(8.333333)).toBe("8.33");
+    expect(formatClampedScoreOutOf10(10)).toBe("10.0");
+    expect(formatClampedScoreOutOf10(14.7)).toBe("10.0");
+    expect(formatClampedScoreOutOf10(-2)).toBe("0.0");
+    expect(formatClampedScoreOutOf10(Number.NaN)).toBe("0.0");
   });
 });
