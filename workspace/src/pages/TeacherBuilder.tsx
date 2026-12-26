@@ -247,18 +247,30 @@ export default function TeacherBuilder() {
   const savedForCurrentToken =
     saveStatus.state === "saved" && saveStatus.token === trimmedToken;
 
+  const readinessLabel = validation.ok
+    ? "Sẵn sàng xuất bản"
+    : !titleValid
+      ? "Thiếu tên đề thi"
+      : !tokenValid
+        ? "Mã đề chưa hợp lệ"
+        : !hasQuestions
+          ? "Cần chọn ít nhất 1 câu"
+          : "Kiểm tra lại thông tin đề";
+
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-6 pb-28">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill>Chỉ chạy cục bộ (Dev)</Pill>
-            <Pill>
+            <Pill tone="accent">Chỉ chạy cục bộ (Dev)</Pill>
+            <Pill className="tabular-nums">
               {bank.sources.length} bộ câu hỏi · {bank.questions.length} câu
             </Pill>
-            {bankSubjectCount > 0 && <Pill>{bankSubjectCount} môn học</Pill>}
+            {bankSubjectCount > 0 && (
+              <Pill className="tabular-nums">{bankSubjectCount} môn học</Pill>
+            )}
           </div>
-          <h1 className="mt-3 font-[Fraunces] text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[color:var(--ink)] sm:text-3xl">
             Soạn Đề Thi (Giáo viên)
           </h1>
           <p className="mt-1 text-sm text-[color:var(--muted)]">
@@ -270,7 +282,7 @@ export default function TeacherBuilder() {
 
         <a
           href="#/"
-          className="text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline"
+          className="rounded text-xs font-medium text-[color:var(--muted)] underline-offset-4 hover:text-[color:var(--ink)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)]"
         >
           Về cổng học sinh
         </a>
@@ -279,7 +291,7 @@ export default function TeacherBuilder() {
       {bank.issues.length > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl bg-amber-500/10 p-4 text-xs text-amber-950 ring-1 ring-amber-500/30 dark:text-amber-200"
+          className="flex items-start gap-3 rounded-xl border border-[color:var(--warn-border)] bg-[color:var(--warn-soft)] p-4 text-xs text-[color:var(--warn)]"
         >
           <AlertTriangle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
           <div>
@@ -336,9 +348,9 @@ export default function TeacherBuilder() {
         onClearSelected={handleClearSelected}
       />
 
-      {/* Step 3: Publish, Preview & Share */}
+      {/* Step 3: Readiness & Share */}
       <Card className="p-5 sm:p-6">
-        <h2 className="font-[Fraunces] text-lg font-semibold text-[color:var(--ink)]">
+        <h2 className="text-lg font-semibold tracking-tight text-[color:var(--ink)]">
           3. Lưu, xem trước &amp; chia sẻ
         </h2>
 
@@ -356,25 +368,25 @@ export default function TeacherBuilder() {
             <li
               key={item.label}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-3 py-2 ring-1",
+                "flex items-center gap-2 rounded-xl border px-3 py-2",
                 item.ok
-                  ? "bg-emerald-500/10 text-emerald-800 ring-emerald-500/30 dark:text-emerald-300"
-                  : "bg-black/[0.03] text-[color:var(--muted)] ring-[color:var(--border)] dark:bg-white/[0.04]"
+                  ? "border-[color:var(--ok-border)] bg-[color:var(--ok-soft)] text-[color:var(--ok)]"
+                  : "border-[color:var(--border)] bg-[color:var(--subtle)] text-[color:var(--muted)]"
               )}
             >
               <CheckCircle2 size={15} aria-hidden="true" className="shrink-0" />
-              <span>{item.label}</span>
+              <span className="tabular-nums">{item.label}</span>
             </li>
           ))}
         </ul>
 
         {"message" in validation && hasQuestions && titleValid && tokenValid && (
-          <p role="alert" className="mt-3 text-xs font-medium text-[color:var(--accent-2)]">
+          <p role="alert" className="mt-3 text-xs font-medium text-[color:var(--bad)]">
             {validation.message}
           </p>
         )}
 
-        <div className="mt-5 rounded-xl bg-black/[0.03] p-3.5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
+        <div className="mt-5 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3.5">
           <p className="text-[11px] font-medium uppercase tracking-wider text-[color:var(--muted)]">
             Liên kết gửi học sinh
           </p>
@@ -385,9 +397,10 @@ export default function TeacherBuilder() {
             <Button
               type="button"
               variant="secondary"
+              size="sm"
               onClick={handleCopyShareUrl}
               disabled={!shareUrl}
-              className="shrink-0 px-3 py-1.5 text-xs disabled:opacity-50"
+              className="shrink-0"
             >
               {copiedLink ? (
                 <Check size={14} aria-hidden="true" />
@@ -398,65 +411,79 @@ export default function TeacherBuilder() {
             </Button>
           </div>
         </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            onClick={handleSaveToPublic}
-            disabled={!validation.ok || saveStatus.state === "saving"}
-            className="disabled:opacity-50"
-          >
-            <Save size={16} aria-hidden="true" />
-            <span>
-              {saveStatus.state === "saving" ? "Đang lưu..." : "Lưu vào public/tests/"}
-            </span>
-          </Button>
-
-          {savedForCurrentToken && (
-            <a
-              href={`#${buildTestHashPath(saveStatus.token)}`}
-              className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition",
-                "bg-[color:var(--accent)] text-white shadow-sm hover:opacity-95 dark:text-[color:var(--paper)]",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]"
-              )}
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              <span>Mở xem trước (#/t/{saveStatus.token})</span>
-            </a>
-          )}
-
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleDownloadJson}
-            disabled={!validation.ok}
-            className="disabled:opacity-50"
-          >
-            <Download size={16} aria-hidden="true" />
-            <span>Tải xuống {tokenValid ? `${trimmedToken}.json` : "JSON"}</span>
-          </Button>
-        </div>
-
-        {saveStatus.state === "saved" && (
-          <p
-            role="status"
-            className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
-          >
-            <CheckCircle2 size={15} aria-hidden="true" />
-            <span>
-              Đã lưu vào <code className="font-mono">{saveStatus.filePath}</code>. Commit và push
-              khi sẵn sàng xuất bản lên GitHub Pages.
-            </span>
-          </p>
-        )}
-
-        {saveStatus.state === "error" && (
-          <p role="alert" className="mt-3 text-xs font-medium text-[color:var(--accent-2)]">
-            {saveStatus.message}
-          </p>
-        )}
       </Card>
+
+      {/* Sticky Bottom Publish Dock */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 shadow-[var(--shadow)] sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="font-mono text-xs font-semibold tabular-nums text-[color:var(--ink)]">
+                Đã chọn: {summary.totalQuestions} câu · {formatPoints(summary.totalPoints)} điểm
+              </span>
+              <Pill tone={validation.ok ? "ok" : "warn"}>{readinessLabel}</Pill>
+            </div>
+
+            {savedForCurrentToken && (
+              <p
+                role="status"
+                className="flex items-center gap-1.5 text-xs font-medium text-[color:var(--ok)]"
+              >
+                <CheckCircle2 size={14} aria-hidden="true" className="shrink-0" />
+                <span>
+                  Đã lưu vào <code className="font-mono">{saveStatus.filePath}</code>
+                </span>
+              </p>
+            )}
+
+            {saveStatus.state === "error" && (
+              <p role="alert" className="text-xs font-medium text-[color:var(--bad)]">
+                {saveStatus.message}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadJson}
+              disabled={!validation.ok}
+              title={tokenValid ? `Tải xuống ${trimmedToken}.json` : "Tải JSON"}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Tải JSON</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={handleSaveToPublic}
+              disabled={!validation.ok || saveStatus.state === "saving"}
+            >
+              <Save size={14} aria-hidden="true" />
+              <span>
+                {saveStatus.state === "saving" ? "Đang lưu..." : "Lưu vào public/tests/"}
+              </span>
+            </Button>
+
+            {savedForCurrentToken && (
+              <a
+                href={`#${buildTestHashPath(saveStatus.token)}`}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-[color:var(--accent-border)] bg-[color:var(--accent-soft)] px-3 py-1.5 text-xs font-medium text-[color:var(--ink)] transition-colors hover:border-[color:var(--accent)]",
+                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--paper)]"
+                )}
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                <span>Mở xem trước</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

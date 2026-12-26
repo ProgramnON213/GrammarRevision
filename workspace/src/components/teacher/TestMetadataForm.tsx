@@ -59,7 +59,7 @@ const BOOLEAN_SETTINGS: Array<{
 ];
 
 const INPUT_CLASS =
-  "mt-1.5 w-full rounded-xl bg-white/75 px-3.5 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] placeholder:text-[color:var(--muted)]/70 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/5";
+  "mt-1.5 w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3.5 py-2 text-sm text-[color:var(--ink)] placeholder:text-[color:var(--muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]";
 
 export default function TestMetadataForm({
   title,
@@ -125,7 +125,7 @@ export default function TestMetadataForm({
 
   return (
     <Card className="p-5 sm:p-6">
-      <h2 className="font-[Fraunces] text-lg font-semibold text-[color:var(--ink)]">
+      <h2 className="text-lg font-semibold tracking-tight text-[color:var(--ink)]">
         1. Thông tin &amp; quy định đề thi
       </h2>
       <p className="mt-1 text-xs text-[color:var(--muted)]">
@@ -138,7 +138,7 @@ export default function TestMetadataForm({
             htmlFor="teacher-test-title"
             className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
           >
-            Tên đề thi <span className="text-[color:var(--accent-2)]">*</span>
+            Tên đề thi <span className="text-[color:var(--bad)]">*</span>
           </label>
           <input
             id="teacher-test-title"
@@ -198,7 +198,7 @@ export default function TestMetadataForm({
             htmlFor="teacher-test-token"
             className="block text-xs font-medium uppercase tracking-wider text-[color:var(--muted)]"
           >
-            Mã đề (token) <span className="text-[color:var(--accent-2)]">*</span>
+            Mã đề (token) <span className="text-[color:var(--bad)]">*</span>
           </label>
           <div className="mt-1.5 flex items-center gap-2">
             <input
@@ -210,7 +210,7 @@ export default function TestMetadataForm({
               autoComplete="off"
               aria-invalid={!tokenValid}
               aria-describedby="teacher-token-status"
-              className="w-full rounded-xl bg-white/75 px-3.5 py-2 font-mono text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/5"
+              className="w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3.5 py-2 font-mono text-sm text-[color:var(--ink)] placeholder:text-[color:var(--muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
             />
             <Button
               type="button"
@@ -226,8 +226,8 @@ export default function TestMetadataForm({
           <p
             id="teacher-token-status"
             className={cn(
-              "mt-1.5 flex items-center gap-1.5 text-xs",
-              tokenValid ? "text-emerald-700 dark:text-emerald-400" : "text-[color:var(--accent-2)]"
+              "mt-1.5 flex items-center gap-1.5 text-xs font-medium",
+              tokenValid ? "text-[color:var(--ok)]" : "text-[color:var(--bad)]"
             )}
           >
             {tokenValid ? (
@@ -272,13 +272,13 @@ export default function TestMetadataForm({
           Quy định làm bài
         </h3>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-black/[0.03] px-3.5 py-3 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] px-3.5 py-3">
           <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-[color:var(--ink)]">
             <input
               type="checkbox"
               checked={isTimed}
               onChange={(event) => handleTimedToggle(event.target.checked)}
-              className="h-4 w-4 accent-[color:var(--accent)]"
+              className="h-4 w-4 accent-[color:var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)]"
             />
             <span>Giới hạn thời gian</span>
           </label>
@@ -296,7 +296,7 @@ export default function TestMetadataForm({
                 value={minutesDraft}
                 onChange={(event) => handleMinutesChange(event.target.value)}
                 onBlur={handleMinutesBlur}
-                className="w-20 rounded-lg bg-white/80 px-2.5 py-1 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/10"
+                className="w-20 rounded-lg border border-[color:var(--border)] bg-[color:var(--card)] px-2.5 py-1 font-mono text-sm tabular-nums text-[color:var(--ink)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
               <span className="text-xs text-[color:var(--muted)]">phút (1–300)</span>
             </div>
@@ -311,13 +311,13 @@ export default function TestMetadataForm({
           {BOOLEAN_SETTINGS.map((item) => (
             <label
               key={item.key}
-              className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-black/[0.02] p-3 ring-1 ring-[color:var(--border)] transition hover:bg-black/[0.04] dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+              className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] p-3 transition-colors hover:border-[color:var(--accent-border)]"
             >
               <input
                 type="checkbox"
                 checked={settings[item.key]}
                 onChange={(event) => handleToggle(item.key, event.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--accent)]"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)]"
               />
               <span>
                 <span className="block text-sm font-medium text-[color:var(--ink)]">

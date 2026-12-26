@@ -26,7 +26,7 @@ const INITIAL_VISIBLE_COUNT = 30;
 const UNASSIGNED_SUBJECT = "__UNASSIGNED__";
 
 const SELECT_CLASS =
-  "mt-1.5 w-full rounded-xl bg-white/80 px-3 py-2 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-[#191816]";
+  "mt-1.5 w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]";
 
 function getSearchableText(q: ParsedQuestion["question"]): string {
   const parts = [q.subject ?? "", q.category, q.subcategory, q.question, q.explanation];
@@ -184,7 +184,7 @@ export default function QuestionPicker({
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="font-[Fraunces] text-lg font-semibold text-[color:var(--ink)]">
+          <h2 className="text-lg font-semibold tracking-tight text-[color:var(--ink)]">
             2. Chọn câu hỏi
           </h2>
           <p className="mt-1 text-xs text-[color:var(--muted)]">
@@ -194,10 +194,10 @@ export default function QuestionPicker({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Pill className="font-medium text-[color:var(--ink)]">
+          <Pill tone="accent" className="font-mono font-medium tabular-nums">
             <span>{summary.totalQuestions} câu đã chọn</span>
           </Pill>
-          <Pill>
+          <Pill className="font-mono tabular-nums">
             <span>Tổng {formatPoints(summary.totalPoints)} điểm</span>
           </Pill>
         </div>
@@ -207,20 +207,25 @@ export default function QuestionPicker({
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[color:var(--muted)]">
           <span>Cơ cấu đề:</span>
           {summary.byType.mcq > 0 && (
-            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
-              Trắc nghiệm: <strong className="text-[color:var(--ink)]">{summary.byType.mcq}</strong>
+            <span className="rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-2 py-0.5 tabular-nums">
+              Trắc nghiệm:{" "}
+              <strong className="font-mono text-[color:var(--ink)]">{summary.byType.mcq}</strong>
             </span>
           )}
           {summary.byType.multi_select > 0 && (
-            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
+            <span className="rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-2 py-0.5 tabular-nums">
               Chọn nhiều:{" "}
-              <strong className="text-[color:var(--ink)]">{summary.byType.multi_select}</strong>
+              <strong className="font-mono text-[color:var(--ink)]">
+                {summary.byType.multi_select}
+              </strong>
             </span>
           )}
           {summary.byType.true_false > 0 && (
-            <span className="rounded bg-black/5 px-2 py-0.5 dark:bg-white/10">
+            <span className="rounded border border-[color:var(--border)] bg-[color:var(--subtle)] px-2 py-0.5 tabular-nums">
               Đúng / Sai:{" "}
-              <strong className="text-[color:var(--ink)]">{summary.byType.true_false}</strong>
+              <strong className="font-mono text-[color:var(--ink)]">
+                {summary.byType.true_false}
+              </strong>
             </span>
           )}
         </div>
@@ -343,14 +348,14 @@ export default function QuestionPicker({
                 setShowAllMatches(false);
               }}
               placeholder="Nội dung, đáp án..."
-              className="w-full rounded-xl bg-white/80 py-2 pl-9 pr-3 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] placeholder:text-[color:var(--muted)]/70 focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/5"
+              className="w-full rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] py-2 pl-9 pr-3 text-sm text-[color:var(--ink)] placeholder:text-[color:var(--muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
             />
           </div>
         </div>
       </div>
 
       {/* Bulk actions */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/[0.03] px-3.5 py-2.5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--subtle)] px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="teacher-random-count" className="text-xs text-[color:var(--muted)]">
             Chọn ngẫu nhiên:
@@ -362,14 +367,14 @@ export default function QuestionPicker({
             max={200}
             value={randomCountText}
             onChange={(event) => setRandomCountText(event.target.value)}
-            className="w-16 rounded-lg bg-white/80 px-2 py-1 text-sm text-[color:var(--ink)] ring-1 ring-[color:var(--border)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)] dark:bg-white/10"
+            className="w-16 rounded-lg border border-[color:var(--border)] bg-[color:var(--card)] px-2 py-1 font-mono text-sm tabular-nums text-[color:var(--ink)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
           />
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={handleAddRandom}
             disabled={unselectedFilteredCount === 0}
-            className="px-3 py-1.5 text-xs disabled:opacity-50"
           >
             <Shuffle size={14} aria-hidden="true" />
             <span>Thêm ngẫu nhiên</span>
@@ -377,9 +382,9 @@ export default function QuestionPicker({
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={handleAddAllFiltered}
             disabled={unselectedFilteredCount === 0}
-            className="px-3 py-1.5 text-xs disabled:opacity-50"
           >
             <Plus size={14} aria-hidden="true" />
             <span>Thêm tất cả đang lọc ({unselectedFilteredCount})</span>
@@ -389,9 +394,10 @@ export default function QuestionPicker({
         <Button
           type="button"
           variant="ghost"
+          size="sm"
           onClick={onClearSelected}
           disabled={selectedQuestions.length === 0}
-          className="px-2.5 py-1.5 text-xs text-[color:var(--accent-2)] disabled:opacity-40"
+          className="text-[color:var(--bad)] hover:bg-[color:var(--bad-soft)]"
         >
           <Trash2 size={14} aria-hidden="true" />
           <span>Xóa toàn bộ đã chọn</span>
@@ -402,9 +408,9 @@ export default function QuestionPicker({
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-7">
           <div className="mb-2 flex items-center justify-between text-xs text-[color:var(--muted)]">
-            <span>Câu hỏi phù hợp: {filteredQuestions.length}</span>
+            <span className="tabular-nums">Câu hỏi phù hợp: {filteredQuestions.length}</span>
             {filteredQuestions.length > visibleQuestions.length && (
-              <span>
+              <span className="tabular-nums">
                 Đang hiển thị {visibleQuestions.length} / {filteredQuestions.length}
               </span>
             )}
@@ -413,7 +419,7 @@ export default function QuestionPicker({
           {filteredQuestions.length === 0 ? (
             <div
               role="status"
-              className="rounded-xl border border-dashed border-[color:var(--border)] p-6 text-center text-sm text-[color:var(--muted)]"
+              className="rounded-xl border border-dashed border-[color:var(--border)] bg-[color:var(--subtle)] p-6 text-center text-sm text-[color:var(--muted)]"
             >
               Không tìm thấy câu hỏi nào phù hợp với bộ lọc hiện tại.
             </div>
@@ -432,8 +438,9 @@ export default function QuestionPicker({
                 <Button
                   type="button"
                   variant="secondary"
+                  size="sm"
                   onClick={() => setShowAllMatches(true)}
-                  className="w-full py-2 text-xs"
+                  className="w-full py-2"
                 >
                   Hiển thị tất cả {filteredQuestions.length} câu phù hợp
                 </Button>
@@ -445,14 +452,16 @@ export default function QuestionPicker({
         {/* Selected ordered list */}
         <div className="min-w-0 lg:col-span-5">
           <div className="mb-2 flex items-center justify-between text-xs text-[color:var(--muted)]">
-            <span>Thứ tự câu đã chọn ({selectedQuestions.length})</span>
-            <span>Tổng {formatPoints(summary.totalPoints)} điểm</span>
+            <span className="tabular-nums">Thứ tự câu đã chọn ({selectedQuestions.length})</span>
+            <span className="font-mono tabular-nums">
+              Tổng {formatPoints(summary.totalPoints)} điểm
+            </span>
           </div>
 
           {selectedQuestions.length === 0 ? (
             <div
               role="status"
-              className="rounded-xl border border-dashed border-[color:var(--border)] p-6 text-center text-sm text-[color:var(--muted)]"
+              className="rounded-xl border border-dashed border-[color:var(--border)] bg-[color:var(--subtle)] p-6 text-center text-sm text-[color:var(--muted)]"
             >
               Chưa chọn câu hỏi nào. Nhấn <strong className="font-medium text-[color:var(--ink)]">Thêm</strong> ở danh sách bên trái hoặc dùng{" "}
               <strong className="font-medium text-[color:var(--ink)]">Thêm ngẫu nhiên</strong>.
@@ -462,9 +471,9 @@ export default function QuestionPicker({
               {selectedQuestions.map((item, idx) => (
                 <li
                   key={item.id}
-                  className="flex items-start gap-2 rounded-xl bg-white/60 p-2.5 ring-1 ring-[color:var(--border)] dark:bg-white/[0.04]"
+                  className="flex items-start gap-2 rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] p-2.5"
                 >
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-black/5 text-xs font-semibold text-[color:var(--ink)] dark:bg-white/10">
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[color:var(--border)] bg-[color:var(--subtle)] font-mono text-xs font-semibold tabular-nums text-[color:var(--ink)]">
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -478,7 +487,9 @@ export default function QuestionPicker({
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[color:var(--muted)]">
                       <span>{getQuestionTypeLabel(item.question.type, "short")}</span>
                       <span>·</span>
-                      <span>{formatPoints(getQuestionPoints(item.question))} điểm</span>
+                      <span className="tabular-nums">
+                        {formatPoints(getQuestionPoints(item.question))} điểm
+                      </span>
                       {item.question.subject && (
                         <>
                           <span>·</span>
@@ -493,7 +504,7 @@ export default function QuestionPicker({
                       onClick={() => onMoveQuestion(idx, -1)}
                       disabled={idx === 0}
                       aria-label={`Đưa câu ${idx + 1} lên`}
-                      className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--ink)] disabled:opacity-30 dark:hover:bg-white/10"
+                      className="inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-md text-[color:var(--muted)] transition-colors hover:bg-[color:var(--subtle)] hover:text-[color:var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] disabled:pointer-events-none disabled:opacity-30"
                     >
                       <ArrowUp size={14} aria-hidden="true" />
                     </button>
@@ -502,7 +513,7 @@ export default function QuestionPicker({
                       onClick={() => onMoveQuestion(idx, 1)}
                       disabled={idx === selectedQuestions.length - 1}
                       aria-label={`Đưa câu ${idx + 1} xuống`}
-                      className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--ink)] disabled:opacity-30 dark:hover:bg-white/10"
+                      className="inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-md text-[color:var(--muted)] transition-colors hover:bg-[color:var(--subtle)] hover:text-[color:var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] disabled:pointer-events-none disabled:opacity-30"
                     >
                       <ArrowDown size={14} aria-hidden="true" />
                     </button>
@@ -510,7 +521,7 @@ export default function QuestionPicker({
                       type="button"
                       onClick={() => onRemoveQuestion(item.id)}
                       aria-label={`Xóa câu ${idx + 1}`}
-                      className="rounded p-1 text-[color:var(--muted)] hover:bg-black/5 hover:text-[color:var(--accent-2)] dark:hover:bg-white/10"
+                      className="inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-md text-[color:var(--muted)] transition-colors hover:bg-[color:var(--bad-soft)] hover:text-[color:var(--bad)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)]"
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
